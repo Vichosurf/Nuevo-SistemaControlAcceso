@@ -6,4 +6,4 @@ google_web_client_id=TU_CLIENTE_OAUTH_WEB.apps.googleusercontent.com
 
 # URL exacta de Firebase Console > Realtime Database.
 # Ejemplo de formato: https://NOMBRE-DB.REGION.firebasedatabase.app
-firebase_database_url=https://TU_DATABASE_URL
+firebase_database_url=https://sistemacontrolacceso-ec360-default-rtdb.firebaseio.com/
