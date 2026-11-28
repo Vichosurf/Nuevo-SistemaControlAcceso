@@ -95,7 +95,7 @@ void processCommand(String line) {
   if (fieldIndex != fieldsNeeded || fields[0] != "C" || fields[2] != "SET_CONFIG") return;
 
   const long commandSeq = fields[1].toInt();
-  if (commandSeq <= 0) return;
+  if (commandSeq <= lastAppliedCommandSequence) return;
 
   if (fields[3] == "OPEN") operationMode = MODE_OPEN;
   else if (fields[3] == "CLOSED") operationMode = MODE_CLOSED;
