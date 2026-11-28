@@ -127,7 +127,7 @@ class WemosController {
                 .addOnSuccessListener { access ->
                     db.getReference("sensores").get()
                         .addOnSuccessListener { sensors ->
-                            val open = access.child("barreraAbierta").getValue(Boolean::class.java) ?: false
+                            val open = access.child("barreraAbierta").getValue(Boolean::class.javaObjectType) ?: false
                             val barrier = access.child("barrera").getValue(String::class.java)
                                 ?: if (open) "abierta" else "cerrada"
 
@@ -139,8 +139,8 @@ class WemosController {
                                 barrera = barrier,
                                 modo = access.child("modo").getValue(String::class.java) ?: "manual",
                                 motivo = access.child("motivo").getValue(String::class.java) ?: "firebase_rtdb",
-                                luz = sensors.child("luz").getValue(Long::class.java)?.toInt() ?: -1,
-                                distancia = sensors.child("distancia").getValue(Long::class.java)?.toInt() ?: -1,
+                                luz = sensors.child("luz").getValue(Long::class.javaObjectType)?.toInt() ?: -1,
+                                distancia = sensors.child("distancia").getValue(Long::class.javaObjectType)?.toInt() ?: -1,
                                 totalEventos = 0
                             )
                             onResultado(true, estado, "WeMos conectado mediante Firebase RTDB")
@@ -270,7 +270,7 @@ class WemosController {
         lateinit var timeout: Runnable
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val confirmado = snapshot.getValue(Long::class.java) ?: 0L
+                val confirmado = snapshot.getValue(Long::class.javaObjectType) ?: 0L
                 if (confirmado >= seq && terminado.compareAndSet(false, true)) {
                     handler.removeCallbacks(timeout)
                     ref.removeEventListener(this)
