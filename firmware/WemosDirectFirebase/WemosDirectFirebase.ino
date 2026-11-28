@@ -1,19 +1,23 @@
 /*
- * SistemaControlAcceso - WeMos D1 / ESP8266 (sensores y actuadores directos)
- * HTTP local Android + Firebase Realtime Database.
- * El AP local permanece disponible aunque falle Internet/Firebase.
+ * SistemaControlAcceso - WeMos D1 / ESP8266 directo
+ * HTTP local para Android + Firebase Realtime Database cuando hay Internet.
  *
- * Copia secrets.example.h como secrets.h y completa los datos locales.
- * Librerias: ESP8266 Core, Firebase ESP Client (Mobizt), Servo.
+ * Hardware directo al WeMos:
+ * Servo D5, LED verde D6, LED rojo D7, HC-SR04 TRIG D1/ECHO D2, LDR A0.
+ *
+ * Librerias: FirebaseClient (Mobizt), Servo, ESP8266 Core.
+ * Copiar secrets.example.h como secrets.h y completar credenciales locales.
  */
 
+#define ENABLE_USER_AUTH
+#define ENABLE_DATABASE
+
 #include <ESP8266WiFi.h>
+#include <WiFiClientSecure.h>
 #include <ESP8266WebServer.h>
 #include <Servo.h>
-#include <Firebase_ESP_Client.h>
-#include <Hash.h>
-#include "addons/TokenHelper.h"
-#include "addons/RTDBHelper.h"
+#include <FirebaseClient.h>
+#include <bearssl/bearssl_hash.h>
 #include "secrets.h"
 
 const char* AP_SSID = "SistemaControlAcceso";
@@ -28,42 +32,106 @@ const uint8_t PIN_LDR = A0;
 
 ESP8266WebServer server(80);
 Servo servoBarrera;
-FirebaseData fbdo;
-FirebaseAuth auth;
-FirebaseConfig config;
+
+WiFiClientSecure sslClient;
+using AsyncClient = AsyncClientClass;
+AsyncClient firebaseClient(sslClient);
+
+UserAuth userAuth(FIREBASE_API_KEY, DEVICE_EMAIL, DEVICE_PASSWORD, 3000);
+FirebaseApp firebaseApp;
+RealtimeDatabase database;
 
 String estadoBarrera = "cerrada";
 String modoSistema = "manual";
 String motivoEstado = "inicio";
 long distanciaCm = 999;
 int lecturaLuz = 0;
-long long ultimaSecuenciaConfirmada = 0;
 
-unsigned long ultimoSensorMs = 0;
-unsigned long ultimaPublicacionMs = 0;
-unsigned long ultimoComandoMs = 0;
-unsigned long ultimoReintentoWifiMs = 0;
-bool firebaseConfigurado = false;
+unsigned long ultimaLecturaSensores = 0;
+unsigned long ultimaPublicacion = 0;
+unsigned long ultimaConsultaComando = 0;
+unsigned long ultimoReintentoWifi = 0;
+
+unsigned long long ultimaSecuenciaConfirmada = 0;
+
+bool firebaseIniciado = false;
 bool staConectadoAnterior = false;
-bool secuenciaInicializada = false;
+bool lecturaInicialConfirmacionPendiente = false;
+bool lecturaComandoPendiente = false;
 
 const unsigned long INTERVALO_SENSORES = 250;
 const unsigned long INTERVALO_FIREBASE = 2000;
-const unsigned long INTERVALO_COMANDO = 600;
+const unsigned long INTERVALO_COMANDO = 700;
 const unsigned long INTERVALO_REINTENTO_WIFI = 10000;
 
-String uint64Texto(unsigned long long valor) {
+String numero64(unsigned long long valor) {
   char buffer[24];
   snprintf(buffer, sizeof(buffer), "%llu", valor);
   return String(buffer);
 }
 
-String checksumComando(long long seq, const String& comando,
-                       const String& payload, unsigned long long timestamp) {
-  String base = uint64Texto((unsigned long long)seq) + "|" + comando + "|" +
-                payload + "|" + uint64Texto(timestamp);
-  String digest = sha256(base);
-  return digest.substring(0, 8).toUpperCase();
+String sha256Hex(const String& entrada) {
+  br_sha256_context contexto;
+  br_sha256_init(&contexto);
+  br_sha256_update(&contexto, entrada.c_str(), entrada.length());
+
+  uint8_t digest[32];
+  br_sha256_out(&contexto, digest);
+
+  String resultado;
+  for (uint8_t i = 0; i < 32; i++) {
+    char parte[3];
+    snprintf(parte, sizeof(parte), "%02x", digest[i]);
+    resultado += parte;
+  }
+  return resultado;
+}
+
+String crearChecksum(unsigned long long seq,
+                     const String& comando,
+                     const String& payload,
+                     unsigned long long timestamp) {
+  String base = numero64(seq) + "|" + comando + "|" +
+                payload + "|" + numero64(timestamp);
+  return sha256Hex(base).substring(0, 8).toUpperCase();
+}
+
+String campoJsonString(const String& json, const String& clave) {
+  String token = "\"" + clave + "\"";
+  int posicion = json.indexOf(token);
+  if (posicion < 0) return "";
+
+  int dosPuntos = json.indexOf(':', posicion + token.length());
+  if (dosPuntos < 0) return "";
+
+  int inicio = json.indexOf('"', dosPuntos + 1);
+  if (inicio < 0) return "";
+
+  int fin = json.indexOf('"', inicio + 1);
+  if (fin < 0) return "";
+
+  return json.substring(inicio + 1, fin);
+}
+
+String campoJsonNumero(const String& json, const String& clave) {
+  String token = "\"" + clave + "\"";
+  int posicion = json.indexOf(token);
+  if (posicion < 0) return "";
+
+  int dosPuntos = json.indexOf(':', posicion + token.length());
+  if (dosPuntos < 0) return "";
+
+  int inicio = dosPuntos + 1;
+  while (inicio < (int)json.length() && json[inicio] == ' ') inicio++;
+
+  int fin = inicio;
+  while (fin < (int)json.length() &&
+         (isDigit(json[fin]) || json[fin] == '-')) {
+    fin++;
+  }
+
+  if (fin == inicio) return "";
+  return json.substring(inicio, fin);
 }
 
 long medirDistanciaCm() {
@@ -86,18 +154,22 @@ void actualizarSensores() {
 void abrirBarrera(const String& motivo) {
   estadoBarrera = "abierta";
   motivoEstado = motivo;
+
   servoBarrera.write(90);
   digitalWrite(PIN_LED_ROJO, HIGH);
   digitalWrite(PIN_LED_VERDE, LOW);
+
   Serial.println("[ACTUADOR] Barrera ABIERTA");
 }
 
 void cerrarBarrera(const String& motivo) {
   estadoBarrera = "cerrada";
   motivoEstado = motivo;
+
   servoBarrera.write(0);
   digitalWrite(PIN_LED_ROJO, LOW);
   digitalWrite(PIN_LED_VERDE, HIGH);
+
   Serial.println("[ACTUADOR] Barrera CERRADA");
 }
 
@@ -119,7 +191,7 @@ String crearJsonEstado() {
   json += "\"distancia\":" + String(distanciaCm) + ",";
   json += "\"luz\":" + String(lecturaLuz) + ",";
   json += "\"totalEventos\":0,";
-  json += "\"secuenciaComandoConfirmada\":" + uint64Texto((unsigned long long)ultimaSecuenciaConfirmada);
+  json += "\"secuenciaComandoConfirmada\":" + numero64(ultimaSecuenciaConfirmada);
   json += "}";
   return json;
 }
@@ -140,16 +212,18 @@ void handleCerrar() {
   responderEstado();
 }
 
-void configurarHttp() {
+void configurarServidorHttp() {
   server.on("/", HTTP_GET, responderEstado);
   server.on("/estado", HTTP_GET, responderEstado);
   server.on("/status", HTTP_GET, responderEstado);
   server.on("/abrir", HTTP_GET, handleAbrir);
   server.on("/cerrar", HTTP_GET, handleCerrar);
+
   server.onNotFound([]() {
     server.send(404, "application/json",
-                "{\"status\":\"error\",\"mensaje\":\"Ruta no encontrada\"}");
+      "{\"status\":\"error\",\"mensaje\":\"Ruta no encontrada\"}");
   });
+
   server.begin();
   Serial.println("[HTTP] Servidor iniciado en puerto 80");
 }
@@ -160,119 +234,131 @@ void iniciarWiFi() {
   WiFi.setSleepMode(WIFI_NONE_SLEEP);
 
   bool apOk = WiFi.softAP(AP_SSID, AP_PASSWORD);
-  Serial.println(apOk ? "[AP] Red local iniciada" : "[AP] Error al iniciar red local");
-  Serial.print("[AP] SSID: ");
-  Serial.println(AP_SSID);
-  Serial.print("[AP] IP: ");
+
+  Serial.println(apOk
+      ? "[AP] Red local SistemaControlAcceso iniciada"
+      : "[AP] Error iniciando punto de acceso");
+
+  Serial.print("[AP] IP local: ");
   Serial.println(WiFi.softAPIP());
 
   if (String(WIFI_SSID).length() > 0 &&
       String(WIFI_SSID) != "NOMBRE_ROUTER_2_4GHZ") {
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-    Serial.print("[STA] Conectando al router");
+    Serial.println("[STA] Intentando conectar al router 2.4 GHz...");
   } else {
-    Serial.println("[STA] Sin router configurado; Firebase queda pendiente.");
+    Serial.println("[STA] Completa WIFI_SSID en secrets.h para usar Firebase.");
+  }
+}
+
+void procesarResultadoFirebase(AsyncResult& resultado);
+
+void depurarAutenticacion(AsyncResult& resultado) {
+  if (resultado.isError()) {
+    Firebase.printf("[Firebase Auth] %s\n",
+      resultado.error().message().c_str());
+  }
+  if (resultado.isEvent()) {
+    Firebase.printf("[Firebase Auth] %s\n",
+      resultado.eventLog().message().c_str());
   }
 }
 
 void iniciarFirebase() {
+  if (firebaseIniciado || WiFi.status() != WL_CONNECTED) return;
+
   if (String(FIREBASE_API_KEY).length() == 0 ||
       String(FIREBASE_DATABASE_URL).indexOf("TU_DATABASE_URL") >= 0 ||
       String(DEVICE_EMAIL).indexOf("example.com") >= 0 ||
       String(DEVICE_PASSWORD).length() < 8) {
-    Serial.println("[Firebase] Completa secrets.h para habilitar RTDB.");
+    Serial.println("[Firebase] Completa secrets.h antes de habilitar RTDB.");
     return;
   }
 
-  config.api_key = FIREBASE_API_KEY;
-  config.database_url = FIREBASE_DATABASE_URL;
-  auth.user.email = DEVICE_EMAIL;
-  auth.user.password = DEVICE_PASSWORD;
-  config.token_status_callback = tokenStatusCallback;
+  // Configuracion de laboratorio basada en el ejemplo oficial ESP8266.
+  // Para produccion, sustituir setInsecure() por validacion de certificado.
+  sslClient.setInsecure();
+  sslClient.setBufferSizes(4096, 1024);
 
-  Firebase.reconnectWiFi(true);
-  Firebase.begin(&config, &auth);
-  firebaseConfigurado = true;
-  Serial.println("[Firebase] Cliente RTDB configurado.");
+  Serial.println("[Firebase] Inicializando FirebaseClient...");
+  initializeApp(firebaseClient, firebaseApp,
+                 getAuth(userAuth), depurarAutenticacion, "authTask");
+
+  firebaseApp.getApp<RealtimeDatabase>(database);
+  database.url(FIREBASE_DATABASE_URL);
+
+  firebaseIniciado = true;
+  Serial.println("[Firebase] Cliente RTDB inicializado.");
 }
 
-void cargarUltimaSecuenciaConfirmada() {
-  if (!Firebase.ready()) return;
+void solicitarSecuenciaInicial() {
+  if (!firebaseApp.ready() || lecturaInicialConfirmacionPendiente) return;
 
-  if (Firebase.RTDB.getJSON(&fbdo, "/acceso")) {
-    FirebaseJson* json = fbdo.to<FirebaseJson*>();
-    if (json) {
-      FirebaseJsonData valor;
-      json->get(valor, "secuenciaComandoConfirmada");
-      if (valor.success) {
-        ultimaSecuenciaConfirmada = (long long)valor.doubleValue;
-      }
-    }
-  }
-  secuenciaInicializada = true;
+  lecturaInicialConfirmacionPendiente = true;
+  database.get(firebaseClient,
+               "/acceso/secuenciaComandoConfirmada",
+               procesarResultadoFirebase,
+               false,
+               "initialAck");
 }
 
 void publicarTelemetria() {
-  if (!Firebase.ready()) return;
+  if (!firebaseApp.ready()) return;
 
-  FirebaseJson sensores;
-  sensores.set("distancia", distanciaCm);
-  sensores.set("luz", lecturaLuz);
-  sensores.set("barrera", estadoBarrera);
-  sensores.set("modo", modoSistema);
-  sensores.set("rssi", WiFi.RSSI());
-  sensores.set("ip", WiFi.localIP().toString());
-  sensores.set("actualizadoEn", (long long)millis());
+  String sensores = "{";
+  sensores += "\"distancia\":" + String(distanciaCm) + ",";
+  sensores += "\"luz\":" + String(lecturaLuz) + ",";
+  sensores += "\"barrera\":\"" + estadoBarrera + "\",";
+  sensores += "\"modo\":\"" + modoSistema + "\",";
+  sensores += "\"rssi\":" + String(WiFi.RSSI()) + ",";
+  sensores += "\"ip\":\"" + WiFi.localIP().toString() + "\",";
+  sensores += "\"actualizadoEn\":" + String(millis());
+  sensores += "}";
 
-  if (!Firebase.RTDB.setJSON(&fbdo, "/sensores", &sensores)) {
-    Serial.printf("[Firebase] Error /sensores: %s\n",
-                  fbdo.errorReason().c_str());
+  database.set<object_t>(firebaseClient,
+      "/sensores", object_t(sensores),
+      procesarResultadoFirebase, "writeSensors");
+
+  String acceso = "{";
+  acceso += "\"barrera\":\"" + estadoBarrera + "\",";
+  acceso += "\"barreraAbierta\":";
+  acceso += (estadoBarrera == "abierta" ? "true" : "false");
+  acceso += ",";
+  acceso += "\"anguloServo\":";
+  acceso += (estadoBarrera == "abierta" ? "90" : "0");
+  acceso += ",";
+  acceso += "\"modo\":\"" + modoSistema + "\",";
+  acceso += "\"motivo\":\"" + motivoEstado + "\",";
+  acceso += "\"ip\":\"" + WiFi.localIP().toString() + "\",";
+  acceso += "\"secuenciaComandoConfirmada\":" + numero64(ultimaSecuenciaConfirmada) + ",";
+  acceso += "\"actualizadoEn\":" + String(millis());
+  acceso += "}";
+
+  database.set<object_t>(firebaseClient,
+      "/acceso", object_t(acceso),
+      procesarResultadoFirebase, "writeAccess");
+}
+
+void aplicarComandoFirebase(const String& json) {
+  String seqTexto = campoJsonNumero(json, "seq");
+  String timestampTexto = campoJsonNumero(json, "timestamp");
+  String comando = campoJsonString(json, "comando");
+  String payload = campoJsonString(json, "payload");
+  String checksum = campoJsonString(json, "checksum");
+
+  if (seqTexto.length() == 0 || timestampTexto.length() == 0 ||
+      comando.length() == 0 || checksum.length() == 0) {
     return;
   }
 
-  FirebaseJson acceso;
-  acceso.set("barrera", estadoBarrera);
-  acceso.set("barreraAbierta", estadoBarrera == "abierta");
-  acceso.set("anguloServo", estadoBarrera == "abierta" ? 90 : 0);
-  acceso.set("modo", modoSistema);
-  acceso.set("motivo", motivoEstado);
-  acceso.set("ip", WiFi.localIP().toString());
-  acceso.set("secuenciaComandoConfirmada",
-             (double)ultimaSecuenciaConfirmada);
-  acceso.set("actualizadoEn", (long long)millis());
+  unsigned long long seq = strtoull(seqTexto.c_str(), NULL, 10);
+  unsigned long long timestamp = strtoull(timestampTexto.c_str(), NULL, 10);
 
-  if (!Firebase.RTDB.setJSON(&fbdo, "/acceso", &acceso)) {
-    Serial.printf("[Firebase] Error /acceso: %s\n",
-                  fbdo.errorReason().c_str());
-  }
-}
-
-void procesarComandoFirebase() {
-  if (!Firebase.ready() || !secuenciaInicializada) return;
-
-  if (!Firebase.RTDB.getJSON(&fbdo, "/comandos/ultimo")) return;
-
-  FirebaseJson* json = fbdo.to<FirebaseJson*>();
-  if (!json) return;
-
-  FirebaseJsonData valor;
-  json->get(valor, "seq");
-  if (!valor.success) return;
-  long long seq = (long long)valor.doubleValue;
   if (seq <= ultimaSecuenciaConfirmada) return;
 
-  json->get(valor, "comando");
-  String comando = valor.stringValue;
-  json->get(valor, "payload");
-  String payload = valor.stringValue;
-  json->get(valor, "timestamp");
-  unsigned long long timestamp = (unsigned long long)valor.doubleValue;
-  json->get(valor, "checksum");
-  String checksumRecibido = valor.stringValue;
-
-  String checksumEsperado = checksumComando(seq, comando, payload, timestamp);
-  if (checksumRecibido != checksumEsperado) {
-    Serial.println("[Firebase] Comando rechazado: checksum no coincide.");
+  String esperado = crearChecksum(seq, comando, payload, timestamp);
+  if (!checksum.equalsIgnoreCase(esperado)) {
+    Serial.println("[Firebase] Comando rechazado: checksum incorrecto.");
     return;
   }
 
@@ -285,10 +371,64 @@ void procesarComandoFirebase() {
     return;
   }
 
+  // Confirmar despues de ejecutar fisicamente el comando.
   ultimaSecuenciaConfirmada = seq;
   publicarTelemetria();
-  Serial.print("[Firebase] Comando confirmado: ");
-  Serial.println(uint64Texto((unsigned long long)seq));
+
+  Serial.print("[Firebase] Comando ejecutado y confirmado: ");
+  Serial.println(numero64(seq));
+}
+
+void procesarResultadoFirebase(AsyncResult& resultado) {
+  if (!resultado.isResult()) return;
+
+  String tarea = resultado.uid();
+
+  if (resultado.isError()) {
+    Firebase.printf("[Firebase] Error en %s: %s\n",
+      tarea.c_str(), resultado.error().message().c_str());
+
+    if (tarea == "initialAck") {
+      ultimaSecuenciaConfirmada = 0;
+      lecturaInicialConfirmacionPendiente = false;
+    }
+    if (tarea == "readCommand") {
+      lecturaComandoPendiente = false;
+    }
+    return;
+  }
+
+  if (resultado.isEvent()) {
+    Firebase.printf("[Firebase] Evento %s: %s\n",
+      tarea.c_str(), resultado.eventLog().message().c_str());
+  }
+
+  if (resultado.available()) {
+    String respuesta = resultado.c_str();
+
+    if (tarea == "initialAck") {
+      respuesta.trim();
+      ultimaSecuenciaConfirmada = strtoull(respuesta.c_str(), NULL, 10);
+      lecturaInicialConfirmacionPendiente = false;
+
+      Serial.print("[Firebase] Ultima secuencia confirmada: ");
+      Serial.println(numero64(ultimaSecuenciaConfirmada));
+    } else if (tarea == "readCommand") {
+      lecturaComandoPendiente = false;
+      aplicarComandoFirebase(respuesta);
+    }
+  }
+}
+
+void consultarComandosFirebase() {
+  if (!firebaseApp.ready() || lecturaComandoPendiente) return;
+
+  lecturaComandoPendiente = true;
+  database.get(firebaseClient,
+               "/comandos/ultimo",
+               procesarResultadoFirebase,
+               false,
+               "readCommand");
 }
 
 void setup() {
@@ -305,54 +445,68 @@ void setup() {
   cerrarBarrera("inicio");
 
   iniciarWiFi();
-  configurarHttp();
-  iniciarFirebase();
+  configurarServidorHttp();
 
-  Serial.println("======================================");
-  Serial.println("WeMos listo para Android");
-  Serial.println("HTTP local: http://192.168.4.1/estado");
-  Serial.println("======================================");
+  Serial.println("========================================");
+  Serial.println("WeMos listo para Android por HTTP");
+  Serial.println("URL local: http://192.168.4.1/estado");
+  Serial.println("Firebase requiere router 2.4 GHz con Internet");
+  Serial.println("========================================");
 }
 
 void loop() {
   server.handleClient();
+
   unsigned long ahora = millis();
 
-  if (ahora - ultimoSensorMs >= INTERVALO_SENSORES) {
-    ultimoSensorMs = ahora;
+  if (ahora - ultimaLecturaSensores >= INTERVALO_SENSORES) {
+    ultimaLecturaSensores = ahora;
     actualizarSensores();
   }
 
   bool staConectado = WiFi.status() == WL_CONNECTED;
+
   if (staConectado && !staConectadoAnterior) {
     Serial.print("[STA] Router conectado. IP del WeMos: ");
     Serial.println(WiFi.localIP());
   }
+
   if (!staConectado && staConectadoAnterior) {
     Serial.println("[STA] Router desconectado. AP local sigue disponible.");
   }
+
   staConectadoAnterior = staConectado;
 
-  if (!staConectado && String(WIFI_SSID).length() > 0 &&
+  if (!staConectado &&
+      String(WIFI_SSID).length() > 0 &&
       String(WIFI_SSID) != "NOMBRE_ROUTER_2_4GHZ" &&
-      ahora - ultimoReintentoWifiMs >= INTERVALO_REINTENTO_WIFI) {
-    ultimoReintentoWifiMs = ahora;
+      ahora - ultimoReintentoWifi >= INTERVALO_REINTENTO_WIFI) {
+    ultimoReintentoWifi = ahora;
     WiFi.reconnect();
   }
 
-  if (firebaseConfigurado && Firebase.ready()) {
-    if (!secuenciaInicializada) {
-      cargarUltimaSecuenciaConfirmada();
-    }
+  if (staConectado && !firebaseIniciado) {
+    iniciarFirebase();
+  }
 
-    if (ahora - ultimoComandoMs >= INTERVALO_COMANDO) {
-      ultimoComandoMs = ahora;
-      procesarComandoFirebase();
-    }
+  if (firebaseIniciado) {
+    firebaseApp.loop();
 
-    if (ahora - ultimaPublicacionMs >= INTERVALO_FIREBASE) {
-      ultimaPublicacionMs = ahora;
-      publicarTelemetria();
+    if (firebaseApp.ready()) {
+      if (!lecturaInicialConfirmacionPendiente &&
+          ultimaSecuenciaConfirmada == 0) {
+        solicitarSecuenciaInicial();
+      }
+
+      if (ahora - ultimaConsultaComando >= INTERVALO_COMANDO) {
+        ultimaConsultaComando = ahora;
+        consultarComandosFirebase();
+      }
+
+      if (ahora - ultimaPublicacion >= INTERVALO_FIREBASE) {
+        ultimaPublicacion = ahora;
+        publicarTelemetria();
+      }
     }
   }
 
