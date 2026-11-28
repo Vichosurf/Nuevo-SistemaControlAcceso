@@ -1,5 +1,5 @@
 // Copiar este archivo como secrets.h y completar los valores.
-// secrets.h esta excluido de Git para no publicar credenciales.
+// secrets.h esta excluido de Git.
 
 #define WIFI_SSID "NOMBRE_ROUTER_2_4GHZ"
 #define WIFI_PASSWORD "CLAVE_DEL_ROUTER"
