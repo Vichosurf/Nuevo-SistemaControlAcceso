@@ -2,8 +2,38 @@
   "rules": {
     ".read": false,
     ".write": false,
-    "sensores": { ".read": "auth != null", ".write": "auth != null" },
-    "acceso": { ".read": "auth != null", ".write": "auth != null" },
-    "comandos": { ".read": "auth != null", ".write": "auth != null" }
+    "sensores": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email === 'wemos-device@example.com'"
+    },
+    "acceso": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email === 'wemos-device@example.com'"
+    },
+    "comandos": {
+      "ultimo": {
+        ".read": "auth != null && auth.token.email === 'wemos-device@example.com'",
+        ".write": "auth != null",
+        ".validate": "newData.hasChildren(['seq', 'comando', 'payload', 'timestamp', 'checksum'])",
+        "seq": {
+          ".validate": "newData.isNumber()"
+        },
+        "comando": {
+          ".validate": "newData.isString() && (newData.val() === 'ABRIR' || newData.val() === 'CERRAR')"
+        },
+        "payload": {
+          ".validate": "newData.isString()"
+        },
+        "timestamp": {
+          ".validate": "newData.isNumber()"
+        },
+        "checksum": {
+          ".validate": "newData.isString() && newData.val().length === 8"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
   }
 }
