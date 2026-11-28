@@ -186,11 +186,33 @@ class WemosController {
         // Primero intenta el enlace directo. Es el mas rapido y funciona sin Internet.
         enviarHttp(ipWemos, comando) { localOk, localMessage ->
             if (localOk) {
+                // El control local es inmediato; tambien refleja la orden en RTDB
+                // cuando existe Internet para mantener el estado cloud sincronizado.
+                publicarComandoFirebaseEnSegundoPlano(comando)
                 onResultado(true, localMessage)
             } else {
                 // Si el enlace local no esta disponible, intenta el puente RTDB.
                 enviarFirebase(ipWemos, comando, localMessage, onResultado)
             }
+        }
+    }
+
+    private fun publicarComandoFirebaseEnSegundoPlano(comando: String) {
+        val db = databaseOrNull() ?: return
+        withFirebaseAuth { authenticated ->
+            if (!authenticated) return@withFirebaseAuth
+
+            val seq = System.currentTimeMillis()
+            val timestamp = seq
+            val payload = ""
+            val data = mapOf(
+                "seq" to seq,
+                "comando" to comando,
+                "payload" to payload,
+                "timestamp" to timestamp,
+                "checksum" to checksumComando(seq, comando, payload, timestamp)
+            )
+            db.getReference("comandos/ultimo").setValue(data)
         }
     }
 
