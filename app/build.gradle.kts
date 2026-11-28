@@ -7,7 +7,10 @@ val firebaseProperties = Properties().apply {
     }
 }
 
-val firebaseDatabaseUrl = firebaseProperties.getProperty("firebase_database_url", "").trim()
+val firebaseDatabaseUrl = firebaseProperties.getProperty(
+    "firebase_database_url",
+    "https://sistemacontrolacceso-ec360-default-rtdb.firebaseio.com/"
+).trim()
 val googleWebClientId = firebaseProperties.getProperty("google_web_client_id", "").trim()
 val escapedDatabaseUrl = firebaseDatabaseUrl.replace("\\", "\\\\").replace("\"", "\\\"")
 val escapedWebClientId = googleWebClientId.replace("\\", "\\\\").replace("\"", "\\\"")
