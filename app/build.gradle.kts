@@ -1,5 +1,12 @@
 import java.util.Properties
 
+val firebaseProperties = Properties().apply {
+    val file = rootProject.file("firebase.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.google.services)

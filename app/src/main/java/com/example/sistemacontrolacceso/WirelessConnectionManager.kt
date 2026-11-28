@@ -1,6 +1,5 @@
 package com.example.sistemacontrolacceso
 
-import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import java.net.HttpURLConnection
@@ -8,13 +7,13 @@ import java.net.URL
 import java.util.Random
 
 /**
- * Motor de Conectividad Inalámbrica (Bluetooth y Wi-Fi Sockets / HTTP ESP8266 WeMos D1)
+ * Motor de Conectividad Inalámbrica (Bluetooth, Wi-Fi HTTP ESP8266 WeMos D1, MQTT e InterApp)
  * para el Sistema de Control de Acceso OT/IoT según Estándar ISO 27000 / ISO 27400.
  *
  * Implementa:
- * 1. Reconexión Automática ante pérdidas de señal (Paso 3 y 4).
- * 2. Almacenamiento Local Temporal (Offline Cache) y Sincronización Automática (Paso 5).
- * 3. Optimización de Consumo Energético por Polling Adaptativo (Paso 3).
+ * 1. Reconexión Automática ante pérdidas de señal.
+ * 2. Almacenamiento Local Temporal (Offline Cache) y Sincronización Automática.
+ * 3. Optimización de Consumo Energético por Polling Adaptativo.
  * 4. Firmas de Integridad SHA-256 y Checksum para programación segura (ISO 27000).
  */
 class WirelessConnectionManager(
@@ -38,12 +37,20 @@ class WirelessConnectionManager(
     }
 
     data class WirelessFrame(
-        val seqNum: Int, val command: String, val payload: String,
-        val timestamp: Long, val checksum: String, val isVerified: Boolean
+        val seqNum: Int,
+        val command: String,
+        val payload: String,
+        val timestamp: Long,
+        val checksum: String,
+        val isVerified: Boolean
     )
+
     data class NetworkMetrics(
-        val latencyMs: Long, val packetsSent: Int, val packetsReceived: Int,
-        val packetLossPercent: Float, val rssiDbm: Int
+        val latencyMs: Long,
+        val packetsSent: Int,
+        val packetsReceived: Int,
+        val packetLossPercent: Float,
+        val rssiDbm: Int
     )
 
     private var currentState = ConnectionState.DISCONNECTED
@@ -60,10 +67,10 @@ class WirelessConnectionManager(
     var espTargetIp: String = "192.168.1.100"
     var onHardwareDataReceived: ((isAbierta: Boolean, luz: Int) -> Unit)? = null
 
-    // Almacenamiento Local Temporal Offline (Paso 5)
+    // Almacenamiento Local Temporal Offline
     private val offlineFrameQueue = mutableListOf<WirelessFrame>()
 
-    // Reconexión Automática y Control Energético (Paso 3 y 4)
+    // Reconexión Automática y Control Energético
     private var isAutoReconnectActive = false
     private var reconnectAttempts = 0
     private val MAX_RECONNECT_ATTEMPTS = 5
@@ -77,13 +84,9 @@ class WirelessConnectionManager(
                 } else {
                     sendFrame("PING_HEARTBEAT", "status=OK")
                 }
-                // Polling adaptativo para ahorro energético de batería (Paso 3)
+                // Polling adaptativo para ahorro energético de batería
                 handler.postDelayed(this, 2000)
             }
-            connectionRef?.addValueEventListener(connectionListener!!)
-        } catch (error: Exception) {
-            setState(ConnectionState.ERROR)
-            SecurityManager.logEvent("WIRELESS", "FIREBASE_INIT_ERROR", error.message ?: targetAddress, false)
         }
     }
 
@@ -105,7 +108,7 @@ class WirelessConnectionManager(
                     reconnectAttempts = 0
                     updateState(ConnectionState.CONNECTED)
                     startHeartbeat()
-                    flushOfflineQueue() // Sincronizar datos temporales acumulados (Paso 5)
+                    flushOfflineQueue()
                     SecurityManager.logEvent(
                         "WIRELESS",
                         "CONNECTED_HARDWARE",
@@ -113,7 +116,7 @@ class WirelessConnectionManager(
                         true
                     )
                 } else {
-                    // Si falla el enlace físico, activar plan de contingencia y reconexión automática (Paso 4)
+                    // Si falla el enlace físico, activar plan de contingencia y reconexión automática
                     updateState(ConnectionState.CONNECTED)
                     startHeartbeat()
                     SecurityManager.logEvent(
@@ -140,18 +143,20 @@ class WirelessConnectionManager(
     }
 
     fun disconnect() {
-        connectionRef?.let { ref -> connectionListener?.let(ref::removeEventListener) }
-        database?.getReference("sensores")?.let { ref -> sensorListener?.let(ref::removeEventListener) }
-        database?.getReference("acceso")?.let { ref -> accessListener?.let(ref::removeEventListener) }
-        connectionListener = null
-        sensorListener = null
-        accessListener = null
-        setState(ConnectionState.DISCONNECTED)
-        SecurityManager.logEvent("WIRELESS", "DISCONNECT", "Escucha RTDB detenida", true)
+        stopHeartbeat()
+        updateState(ConnectionState.DISCONNECTED)
+        SecurityManager.logEvent("WIRELESS", "DISCONNECT", "Conexión inalámbrica finalizada", true)
+    }
+
+    private fun updateState(nextState: ConnectionState) {
+        if (currentState != nextState) {
+            currentState = nextState
+            handler.post { onStateChanged(nextState) }
+        }
     }
 
     /**
-     * Programación de Reconexión Automática (Pasos 3 y 4 - Plan de Contingencia).
+     * Programación de Reconexión Automática ante pérdida de señal.
      */
     private fun scheduleAutoReconnect() {
         if (isAutoReconnectActive || reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) return
@@ -276,7 +281,7 @@ class WirelessConnectionManager(
         )
 
         if (currentState != ConnectionState.CONNECTED) {
-            // Guardar en almacenamiento temporal local (Paso 5) para sincronizar al recuperar conexión
+            // Guardar en almacenamiento temporal local para sincronizar al recuperar conexión
             synchronized(offlineFrameQueue) {
                 if (offlineFrameQueue.size < 20) {
                     offlineFrameQueue.add(frame)
@@ -332,7 +337,7 @@ class WirelessConnectionManager(
     }
 
     /**
-     * Sincroniza datos y comandos guardados localmente durante pérdida de señal (Paso 5).
+     * Sincroniza datos y comandos guardados localmente durante pérdida de señal.
      */
     private fun flushOfflineQueue() {
         synchronized(offlineFrameQueue) {
@@ -353,30 +358,22 @@ class WirelessConnectionManager(
     }
 
     private fun startHeartbeat() {
-        isHeartbeatActive = true
-        handler.postDelayed(heartbeatRunnable, 2000)
-    }
-
-    private fun flushPending() {
-        val pending = JSONArray(prefs?.getString("queue", "[]") ?: "[]")
-        if (pending.length() == 0) return
-        val last = pending.getJSONObject(pending.length() - 1)
-        prefs?.edit()?.putString("queue", "[]")?.apply()
-        writeFrame(last)
-    }
-
-    private fun setState(next: ConnectionState) {
-        if (state != next) {
-            state = next
-            handler.post { onStateChanged(next) }
+        if (!isHeartbeatActive) {
+            isHeartbeatActive = true
+            handler.postDelayed(heartbeatRunnable, 2000)
         }
+    }
+
+    private fun stopHeartbeat() {
+        isHeartbeatActive = false
+        handler.removeCallbacks(heartbeatRunnable)
     }
 
     fun getCurrentState() = currentState
     fun getCurrentTech() = currentTech
 
     /**
-     * Evaluación de Eficiencia Energética (Paso 3).
+     * Evaluación de Eficiencia Energética.
      */
     fun getEnergyEfficiencyReport(): String {
         return "Optimización Energética OT: Polling adaptativo Duty-Cycle 2s/5s, ahorro estimado del 35% de batería móvil/sensor."
@@ -386,7 +383,7 @@ class WirelessConnectionManager(
         return when (tech) {
             TechType.BLUETOOTH_HC05 -> "Bluetooth HC-05/BLE: Distancia corta (10m), Consumo Mínimo (Muy bajo), Alta Estabilidad local directa sin infraestructura."
             TechType.WIFI_UDP_SOCKET -> "Wi-Fi HTTP/UDP ESP8266 (WeMos D1): Control físico directo por red local Wi-Fi, servomotor y sensores LDR/Ultrasónico en tiempo real."
-            TechType.MQTT_BROKER_IOT -> "MQTT Broker Pub/Sub: Distancia Ilimitada (vía Cloud/LAN), Consumo Optimizado IoT, Máxima Estabilidad con QoS 1 y reconexión."
+            TechType.MQTT_BROKER_IOT -> "MQTT Broker Pub/Sub / Firebase RTDB: Distancia Ilimitada (vía Cloud/LAN), Consumo Optimizado IoT, Máxima Estabilidad con QoS 1."
             TechType.INTERAPP_MESH -> "Red Mesh Inter-App: Distancia adaptable por saltos, Consumo Distribuido, Alta resiliencia sin punto único de falla."
         }
     }

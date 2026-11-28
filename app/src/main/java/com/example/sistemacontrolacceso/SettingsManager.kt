@@ -10,7 +10,6 @@ import android.widget.Button
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import androidx.appcompat.app.AlertDialog
-import com.google.firebase.auth.FirebaseAuth
 import java.util.Locale
 
 object SettingsManager {
@@ -105,6 +104,10 @@ object SettingsManager {
 
     private fun confirmLogout(activity: Activity, user: String, onLogout: (() -> Unit)?) {
         val english = getLanguage(activity) == LANG_EN
+        val title = if (english) "Log out" else "Cerrar sesión"
+        val message = if (english) "Are you sure you want to log out?" else "¿Está seguro que desea cerrar la sesión activa?"
+        val posBtn = if (english) "Log out" else "Cerrar sesión"
+
         AlertDialog.Builder(activity)
             .setTitle("🚪 $title")
             .setMessage(message)
