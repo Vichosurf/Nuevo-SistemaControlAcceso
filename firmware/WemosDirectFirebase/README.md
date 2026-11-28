@@ -17,26 +17,28 @@ Esta variante corresponde al montaje donde el propio WeMos D1 (ESP8266) lee el H
 
 1. Agrega el índice del ESP8266 Core: \`http://arduino.esp8266.com/stable/package_esp8266com_index.json\`.
 2. Instala **ESP8266 by ESP8266 Community** y selecciona la placa exacta (Wemos D1 R1 / D1 mini según el hardware).
-3. Instala las bibliotecas **Firebase ESP Client** (Mobizt) y **Servo**.
+3. Instala **FirebaseClient** de Mobizt y **Servo** desde el Library Manager. FirebaseClient instala su dependencia ESP_SSLClient.
 4. Copia \`secrets.example.h\` como \`secrets.h\` en la misma carpeta del sketch.
-5. Completa SSID/contraseña de un router/hotspot de 2.4 GHz con Internet, API key, URL de Realtime Database y cuenta de dispositivo.
+5. Completa SSID/contraseña de un router/hotspot 2.4 GHz con Internet, API key, URL RTDB y credenciales del usuario dispositivo.
 6. Carga el sketch y abre Monitor serie a 115200 baudios.
+
+La biblioteca antigua Firebase-ESP-Client (header Firebase_ESP_Client.h) figura como obsoleta por su autor; este firmware directo usa la biblioteca sucesora FirebaseClient (header FirebaseClient.h).
 
 ## Topología Wi-Fi
 
 - El WeMos siempre crea \`SistemaControlAcceso\`, contraseña inicial \`12345678\`, IP \`192.168.4.1\`. Esta ruta permite HTTP directo sin Internet.
-- Para Firebase, el WeMos también debe conectarse como estación (STA) a un router/hotspot con Internet.
-- Para usar Firebase desde Android, conecta el teléfono a ese mismo router/hotspot (o a Internet móvil si Android la mantiene mientras usa el AP). Cuando el teléfono está conectado al router, usa en la app la IP STA que aparece en el Monitor serie para HTTP local.
-- Si el teléfono está conectado directamente al AP del WeMos, usa \`192.168.4.1\`; en esa red no hay Internet por defecto, por lo que los comandos locales HTTP funcionan y la sincronización Firebase puede quedar pendiente.
+- Para Firebase, el WeMos también debe conectarse como estación a un router/hotspot 2.4 GHz con Internet.
+- Para usar Firebase desde Android, conecta el teléfono a ese mismo router/hotspot. El Monitor serie muestra la IP STA del WeMos; usa esa IP en el campo de la app para HTTP local.
+- Si el teléfono se conecta directamente al AP del WeMos, usa \`192.168.4.1\`; el AP no proporciona Internet por defecto, por lo que HTTP local funciona y Firebase puede quedar sin conexión.
 
 ## Credenciales Firebase
 
 1. Habilita **Email/Password** en Firebase Authentication.
-2. Crea una cuenta exclusiva del dispositivo. El correo debe coincidir exactamente con el correo permitido en \`firebase.database.rules.json\` y en \`secrets.h\`.
-3. Obtén la API key y la URL real de Realtime Database desde la consola. No inventes la URL: puede terminar en \`firebaseio.com\` o \`firebasedatabase.app\`, según la instancia/región.
+2. Crea una cuenta exclusiva del dispositivo. El correo debe coincidir exactamente con las reglas RTDB y con \`secrets.h\`.
+3. Obtén la API key y la URL real de Realtime Database desde Firebase Console. No inventes la URL: puede terminar en \`firebaseio.com\` o \`firebasedatabase.app\`, según la ubicación.
 4. En \`secrets.h\` configura \`FIREBASE_API_KEY\`, \`FIREBASE_DATABASE_URL\`, \`DEVICE_EMAIL\` y \`DEVICE_PASSWORD\`.
 
-No uses una clave de cuenta de servicio ni credenciales privadas de administrador en el ESP8266.
+No uses una clave de cuenta de servicio ni credenciales privadas de administrador en Android o ESP8266.
 
 ## Protocolo RTDB
 
@@ -57,9 +59,10 @@ No uses una clave de cuenta de servicio ni credenciales privadas de administrado
 
 El checksum detecta alteraciones accidentales; no autentica al dispositivo. La autorización real depende de Firebase Authentication y las reglas de RTDB.
 
-## Seguridad eléctrica
+## Seguridad eléctrica y TLS
 
 - El ECHO del HC-SR04 suele entregar 5 V: usa divisor de tensión o adaptador lógico antes de D2 (ESP8266, 3.3 V).
 - Alimenta el servo desde una fuente de 5 V adecuada y une GND de la fuente y del WeMos.
 - Comprueba que la salida analógica del divisor LDR no exceda el rango permitido de A0 de tu placa.
+- El ejemplo de firmware configura el cliente SSL sin validación de certificado para facilitar la práctica de laboratorio. Esto no debe utilizarse en producción; se requiere validación de certificado.
 - Este prototipo usa HTTP sin cifrado para control local; úsalo solo en una red de laboratorio protegida.
