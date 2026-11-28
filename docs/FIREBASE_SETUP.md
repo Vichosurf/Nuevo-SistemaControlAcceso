@@ -12,7 +12,7 @@ El control local HTTP permanece como respaldo cuando Firebase/Internet no está 
 ## Configuración Android
 
 1. En Firebase Console, registra la app Android con el package exacto `com.example.sistemacontrolacceso`.
-2. Descarga `google-services.json` y guárdalo en `app/google-services.json`. No se sube a Git.
+2. El archivo `app/google-services.json` ya está incluido y coincide con el proyecto `sistemacontrolacceso-ec360` y el paquete Android `com.example.sistemacontrolacceso`. Es un archivo de configuración con identificadores no secretos; si registras otra app Android o cambias de proyecto, descárgalo de nuevo desde Firebase Console.
 3. En Authentication, habilita **Anonymous** para el flujo RTDB de la app y Firestore; habilita Google solo si se utilizará el acceso Google nativo.
 4. En Realtime Database, crea una instancia, copia su URL exacta y publícala en `firebase.properties` como `firebase_database_url=...`.
 5. Copia `firebase.properties.example` a `firebase.properties`. El archivo real queda ignorado por Git.
@@ -23,8 +23,8 @@ El control local HTTP permanece como respaldo cuando Firebase/Internet no está 
 1. Habilita **Email/Password** en Firebase Authentication.
 2. Crea una cuenta exclusiva del dispositivo; usa el correo `wemos-device@example.com` o cambia el mismo correo en reglas y `secrets.h`.
 3. Instala en Arduino IDE el ESP8266 Core mediante `http://arduino.esp8266.com/stable/package_esp8266com_index.json`.
-4. Instala las bibliotecas **Firebase ESP Client** de Mobizt y **Servo**.
-5. Copia `firmware/WemosDirectFirebase/secrets.example.h` como `secrets.h` en la misma carpeta del sketch. Completa SSID/contraseña de router 2.4 GHz, API key, URL RTDB y credenciales del usuario dispositivo.
+4. Instala la biblioteca **FirebaseClient** de Mobizt y **Servo**. La biblioteca anterior Firebase-ESP-Client está obsoleta y ya no recibe mantenimiento.
+5. Copia `firmware/WemosDirectFirebase/secrets.example.h` como `secrets.h` en la misma carpeta del sketch. Completa SSID/contraseña de router 2.4 GHz, API key, URL RTDB y credenciales del usuario dispositivo en el archivo local `secrets.h`.
 6. Carga `firmware/WemosDirectFirebase/WemosDirectFirebase.ino`. Monitor serie a 115200.
 
 No uses una clave de servicio, token de administrador ni credenciales de cuenta de servicio en Android o ESP8266.
