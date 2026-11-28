@@ -57,6 +57,7 @@ unsigned long long ultimaSecuenciaConfirmada = 0;
 bool firebaseIniciado = false;
 bool staConectadoAnterior = false;
 bool lecturaInicialConfirmacionPendiente = false;
+bool secuenciaInicializada = false;
 bool lecturaComandoPendiente = false;
 
 const unsigned long INTERVALO_SENSORES = 250;
@@ -391,6 +392,7 @@ void procesarResultadoFirebase(AsyncResult& resultado) {
     if (tarea == "initialAck") {
       ultimaSecuenciaConfirmada = 0;
       lecturaInicialConfirmacionPendiente = false;
+      secuenciaInicializada = true;
     }
     if (tarea == "readCommand") {
       lecturaComandoPendiente = false;
@@ -410,6 +412,7 @@ void procesarResultadoFirebase(AsyncResult& resultado) {
       respuesta.trim();
       ultimaSecuenciaConfirmada = strtoull(respuesta.c_str(), NULL, 10);
       lecturaInicialConfirmacionPendiente = false;
+      secuenciaInicializada = true;
 
       Serial.print("[Firebase] Ultima secuencia confirmada: ");
       Serial.println(numero64(ultimaSecuenciaConfirmada));
@@ -421,7 +424,7 @@ void procesarResultadoFirebase(AsyncResult& resultado) {
 }
 
 void consultarComandosFirebase() {
-  if (!firebaseApp.ready() || lecturaComandoPendiente) return;
+  if (!firebaseApp.ready() || !secuenciaInicializada || lecturaComandoPendiente) return;
 
   lecturaComandoPendiente = true;
   database.get(firebaseClient,
@@ -493,8 +496,7 @@ void loop() {
     firebaseApp.loop();
 
     if (firebaseApp.ready()) {
-      if (!lecturaInicialConfirmacionPendiente &&
-          ultimaSecuenciaConfirmada == 0) {
+      if (!secuenciaInicializada && !lecturaInicialConfirmacionPendiente) {
         solicitarSecuenciaInicial();
       }
 
