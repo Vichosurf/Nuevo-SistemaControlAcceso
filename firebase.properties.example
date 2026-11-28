@@ -1,3 +1,9 @@
-# Copiar como firebase.properties en la raíz del proyecto.
-# Usar el OAuth Client ID de tipo Web, no el ID Android.
+# Copiar este archivo como firebase.properties en la raiz del proyecto.
+# No subir firebase.properties a Git.
+
+# OAuth Client ID tipo Web (opcional para Google Sign-In nativo).
 google_web_client_id=TU_CLIENTE_OAUTH_WEB.apps.googleusercontent.com
+
+# URL exacta de Firebase Console > Realtime Database.
+# Ejemplo de formato: https://NOMBRE-DB.REGION.firebasedatabase.app
+firebase_database_url=https://TU_DATABASE_URL
