@@ -1,40 +1,60 @@
-# Configuración Firebase, Google y Wemos
+# Configuración Firebase — SistemaControlAcceso
 
-## Android Studio y Firebase Authentication
+Proyecto Firebase previsto: sistemacontrolacceso-ec360.
+Paquete Android: com.example.sistemacontrolacceso.
 
-1. Abre Firebase Console y selecciona el proyecto `hola-b970e` (o el proyecto que realmente usarás).
-2. Registra una app Android con el ID exacto `com.example.sistemacontrolacceso`.
-3. Descarga `google-services.json` y colócalo en `app/google-services.json`.
-4. En Authentication > Sign-in method, habilita Google.
-5. Agrega a Firebase los SHA-1 y SHA-256 del certificado de depuración del equipo. Ejecuta `gradlew signingReport` para obtenerlos.
-6. Copia `firebase.properties.example` a `firebase.properties` en la raíz y completa `google_web_client_id` con el OAuth Client ID de tipo Web.
-7. Configura Realtime Database y publica las reglas de `firebase.database.rules.json`. No habilites lectura/escritura pública.
+## Android
 
-## Wemos ESP8266
+1. Registra o selecciona la aplicación Android correspondiente en Firebase Console.
+2. Descarga google-services.json y colócalo localmente en app/google-services.json. El archivo está excluido de Git.
+3. Habilita Anonymous en Authentication para el prototipo Android/Firestore/RTDB.
+4. Si vas a utilizar el inicio de sesión Google nativo, configura además el proveedor Google, los SHA-1/SHA-256 y el OAuth Client ID Web.
+5. Copia firebase.properties.example como firebase.properties en la raíz y completa firebase_database_url con la URL real de Realtime Database. No inventes ni adivines esa URL.
 
-1. En Authentication habilita también Email/Password y crea un usuario exclusivo para el Wemos.
-2. En `firmware/WemosFirebase/WemosFirebase.ino` completa SSID, contraseña Wi-Fi, API key, URL RTDB y credenciales del dispositivo. No subas claves reales a Git.
-3. En Arduino IDE agrega el índice `http://arduino.esp8266.com/stable/package_esp8266com_index.json`, instala ESP8266 Community y selecciona la placa Wemos/ESP8266 correcta.
-4. Instala `Firebase ESP Client` y `Servo`. Ajusta los pines del sketch al cableado real.
-5. Carga el sketch y abre el monitor serial a 115200 baudios.
+## Firebase Realtime Database
 
-## Abrir y ejecutar
+La RTDB es el canal de comando/telemetría con el firmware nuevo:
+- Android escribe /comandos/ultimo.
+- WeMos lee /comandos/ultimo y confirma /acceso/secuenciaComandoConfirmada.
+- WeMos publica las lecturas en /sensores y el estado en /acceso.
 
-1. Descomprime el repositorio y abre en Android Studio la carpeta que contiene `settings.gradle.kts`.
-2. Usa JDK 17 y Android SDK 35; espera la sincronización de Gradle.
-3. Verifica que estén configurados `app/google-services.json` y `firebase.properties`.
-4. Ejecuta en un dispositivo o emulador con Google Play Services e Internet.
-5. La pantalla inicial exige autenticación con Google antes de abrir los módulos de la aplicación.
+Crea la instancia RTDB en Firebase Console y publica firebase.database.rules.json. La regla usa el correo wemos-device@example.com como identidad del dispositivo. Si eliges otro correo, cambia también las reglas y firmware/WemosDirectFirebase/secrets.h.
 
-## Estructura RTDB
+## WeMos D1 directo
 
-- `/sensores/distancia`: distancia en centímetros.
-- `/sensores/luz`: lectura ADC de la fotorresistencia.
-- `/comandos/ultimo`: objeto con `seq`, `comando`, `payload`, `timestamp` y `checksum`.
-- `/acceso`: estado de barrera, ángulo y marca de tiempo.
+Para un circuito donde el WeMos lee los sensores y controla actuadores directamente, utiliza:
+firmware/WemosDirectFirebase/WemosDirectFirebase.ino
 
-## Alcance y seguridad
+1. Instala ESP8266 Core con la URL:
+   http://arduino.esp8266.com/stable/package_esp8266com_index.json
+2. Instala Firebase ESP Client de Mobizt y Servo.
+3. Copia secrets.example.h como secrets.h dentro de la carpeta del sketch.
+4. Completa SSID y contraseña de Wi-Fi 2.4 GHz con Internet, API key, URL RTDB y usuario Email/Password del dispositivo.
+5. Carga el sketch y abre el Monitor serie a 115200 baudios.
 
-Firebase Realtime Database usa HTTPS/TLS. La aplicación utiliza Firebase Authentication y escucha `.info/connected` para reflejar conectividad. El checksum SHA-256 de la trama detecta cambios accidentales, pero no es una firma criptográfica ni sustituye autorización por roles. Las reglas incluidas son un punto de partida: para producción separa permisos del operador y del dispositivo mediante roles/claims.
+No subas secrets.h, contraseñas, tokens ni claves de servicio al repositorio.
 
-El firmware incluido es para Wemos/ESP8266, no para Arduino Uno sin módulo Wi-Fi. El tutorial de Notion sirve como guía de instalación/registro, pero las credenciales, reglas y el sketch completo deben configurarse y probarse por separado. No se afirma que la integración esté certificada ni que el prototipo sea apto para control de acceso crítico.
+## Red local y nube
+
+El WeMos crea un AP de laboratorio llamado SistemaControlAcceso (contraseña inicial 12345678, IP 192.168.4.1) para controlar por HTTP aunque no haya Internet. También intenta conectarse como estación a un router 2.4 GHz. Para que Android y WeMos usen Firebase, ambos necesitan Internet; conéctalos al mismo router y utiliza en la app la IP STA que aparece en el Monitor serie. Si el teléfono se conecta directamente al AP propio del WeMos, HTTP local funciona, pero ese AP no proporciona Internet por defecto.
+
+## Cloud Firestore
+
+Cloud Firestore mantiene la bitácora de eventos que la aplicación guarda primero en una cola local y elimina solo tras recibir confirmación de escritura. Sus reglas permanecen en firestore.rules.
+
+## Firmware anterior con Arduino Uno
+
+firmware/WemosFirebase/WemosFirebase.ino es una variante distinta que utiliza el WeMos como puente Wi-Fi/Firebase hacia un Arduino Uno mediante UART. No la mezcles con el firmware directo anterior, salvo que el montaje físico realmente incluya ambas placas y el cableado UART.
+
+## Despliegue de reglas
+
+Desde una terminal con Firebase CLI y una cuenta autorizada:
+firebase login
+firebase use sistemacontrolacceso-ec360
+firebase deploy --only database,firestore:rules
+
+Comprueba el proyecto activo antes de desplegar. No se han desplegado estas reglas en Firebase Console desde este repositorio.
+
+## Seguridad
+
+El checksum SHA-256 es una comprobación básica y no autentica el dispositivo. La autorización RTDB depende de Firebase Authentication y las reglas. El enlace HTTP local no está cifrado y el AP de demostración debe cambiar su contraseña antes de cualquier uso distinto de pruebas académicas.
