@@ -6,7 +6,7 @@ Paquete Android: com.example.sistemacontrolacceso.
 ## Android
 
 1. Registra o selecciona la aplicación Android correspondiente en Firebase Console.
-2. Descarga google-services.json y colócalo localmente en app/google-services.json. El archivo está excluido de Git.
+2. El archivo app/google-services.json ya está incluido y coincide con el proyecto sistemacontrolacceso-ec360 y el paquete com.example.sistemacontrolacceso. Si cambias el registro Android o el proyecto, descárgalo de nuevo desde Firebase Console.
 3. Habilita Anonymous en Authentication para el prototipo Android/Firestore/RTDB.
 4. Si vas a utilizar el inicio de sesión Google nativo, configura además el proveedor Google, los SHA-1/SHA-256 y el OAuth Client ID Web.
 5. Copia firebase.properties.example como firebase.properties en la raíz y completa firebase_database_url con la URL real de Realtime Database. No inventes ni adivines esa URL.
@@ -27,7 +27,7 @@ firmware/WemosDirectFirebase/WemosDirectFirebase.ino
 
 1. Instala ESP8266 Core con la URL:
    http://arduino.esp8266.com/stable/package_esp8266com_index.json
-2. Instala Firebase ESP Client de Mobizt y Servo.
+2. Instala FirebaseClient de Mobizt y Servo. La biblioteca anterior Firebase-ESP-Client está obsoleta.
 3. Copia secrets.example.h como secrets.h dentro de la carpeta del sketch.
 4. Completa SSID y contraseña de Wi-Fi 2.4 GHz con Internet, API key, URL RTDB y usuario Email/Password del dispositivo.
 5. Carga el sketch y abre el Monitor serie a 115200 baudios.
