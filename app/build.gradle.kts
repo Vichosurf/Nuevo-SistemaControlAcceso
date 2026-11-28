@@ -14,6 +14,7 @@ val escapedWebClientId = googleWebClientId.replace("\\", "\\\\").replace("\"", "
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.google.services) apply false
     alias(libs.plugins.firebase.crashlytics) apply false
 }
