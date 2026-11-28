@@ -43,3 +43,4 @@ Thumbs.db
 /firebase.properties
 /app/google-services.json
 /app/google-services*.json
+/firmware/WemosDirectFirebase/secrets.h
