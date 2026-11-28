@@ -1,81 +1,72 @@
 # Configuración Firebase — SistemaControlAcceso
 
-## Servicios usados
+## Arquitectura integrada
 
-- Firebase Authentication con proveedor anónimo para identificar la sesión de la instalación.
-- Cloud Firestore para guardar eventos de apertura/cierre del WeMos.
-- Crashlytics para recopilar informes de fallos Android.
+El proyecto utiliza dos productos Firebase con responsabilidades distintas:
 
-## Registrar la aplicación
+- **Realtime Database (RTDB):** canal bidireccional Android ↔ WeMos. Android publica comandos en \`/comandos/ultimo\`; el WeMos los lee, acciona el hardware y confirma en \`/acceso/secuenciaComandoConfirmada\`. El WeMos publica lecturas en \`/sensores\`.
+- **Cloud Firestore:** bitácora de eventos de apertura/cierre generados por Android. La cola local se conserva hasta confirmar la escritura en Firestore.
 
-1. Abre Firebase Console y crea o selecciona el proyecto.
-2. Registra una app Android con el identificador exacto: com.example.sistemacontrolacceso.
-3. Descarga el archivo google-services.json.
-4. Colócalo en app/google-services.json. Está excluido de Git por seguridad.
-5. En Authentication > Sign-in method, habilita Anonymous.
-6. Crea una base de datos Cloud Firestore.
-7. En Crashlytics, habilita el servicio y ejecuta una compilación de prueba para validar el envío de informes.
+El control local HTTP permanece como respaldo cuando Firebase/Internet no está disponible.
 
-Los plugins de Google Services y Crashlytics quedan aplicados en app/build.gradle.kts. El proyecto fija Kotlin Gradle Plugin 2.4.21 para mantener compatibilidad de metadatos con Firebase Auth 25.x. El archivo google-services.json se incorpora en app/google-services.json y debe corresponder al applicationId exacto. Firebase indica que este archivo contiene identificadores no secretos; de todos modos, restringe la API key desde Google Cloud Console y nunca agregues claves de cuentas de servicio o credenciales privadas al cliente Android.
+## Configuración Android
 
-## Estructura de Firestore
+1. En Firebase Console, registra la app Android con el package exacto \`com.example.sistemacontrolacceso\`.
+2. Descarga \`google-services.json\` y guárdalo en \`app/google-services.json\`. No se sube a Git.
+3. En Authentication, habilita **Anonymous** para el flujo RTDB de la app y Firestore; habilita Google solo si se utilizará el acceso Google nativo.
+4. En Realtime Database, crea una instancia, copia su URL exacta y publícala en \`firebase.properties\` como \`firebase_database_url=...\`.
+5. Copia \`firebase.properties.example\` a \`firebase.properties\`. El archivo real queda ignorado por Git.
+6. Android agrega \`firebase-database\` mediante Firebase BoM. La app intenta primero HTTP local y usa RTDB para comandos/telemetría si está configurado. Si no hay Internet, mantiene HTTP local.
 
-Colección: control_acceso_eventos
+## Configuración del dispositivo WeMos
 
-Cada documento usa el UUID generado localmente como ID e incluye:
-- id
-- barrera (abierta/cerrada)
-- evento (motivo reportado por el firmware)
-- distancia_cm
-- lectura_ldr
-- operador
-- fecha_local
-- fecha_servidor
-- origen
-- uid
+1. Habilita **Email/Password** en Firebase Authentication.
+2. Crea una cuenta exclusiva del dispositivo; usa el correo \`wemos-device@example.com\` o cambia el mismo correo en reglas y \`secrets.h\`.
+3. Instala en Arduino IDE el ESP8266 Core mediante \`http://arduino.esp8266.com/stable/package_esp8266com_index.json\`.
+4. Instala las bibliotecas **Firebase ESP Client** de Mobizt y **Servo**.
+5. Copia \`firmware/WemosDirectFirebase/secrets.example.h\` como \`secrets.h\` en la misma carpeta del sketch. Completa SSID/contraseña de router 2.4 GHz, API key, URL RTDB y credenciales del usuario dispositivo.
+6. Carga \`firmware/WemosDirectFirebase/WemosDirectFirebase.ino\`. Monitor serie a 115200.
 
-## Reglas de Firestore
+No uses una clave de servicio, token de administrador ni credenciales de cuenta de servicio en Android o ESP8266.
 
-El archivo firestore.rules limita las escrituras a usuarios autenticados y valida:
-- El UID del documento debe coincidir con el UID de Firebase Authentication.
-- El identificador del documento debe coincidir con el ID del evento.
-- Solo se aceptan los campos previstos, tipos de datos y estados de barrera válidos.
-- No se permite lectura ni eliminación desde la aplicación cliente.
+## Reglas Realtime Database
 
-La regla permite actualizar únicamente el documento del mismo usuario para que un reintento idempotente de Firestore no duplique eventos. El despliegue sigue pendiente de autorización del propietario del proyecto.
+El archivo \`firebase.database.rules.json\`:
+- Permite a usuarios autenticados leer telemetría.
+- Solo permite que la cuenta de dispositivo definida por correo escriba \`/sensores\` y \`/acceso\`.
+- Solo permite que usuarios autenticados escriban comandos con campos y tipos esperados.
+- Solo permite que la cuenta del dispositivo lea \`/comandos/ultimo\`.
 
-## Funcionamiento Offline
+Si cambias el correo del usuario de dispositivo, actualiza tanto \`firebase.database.rules.json\` como \`secrets.h\` antes de desplegar.
 
-1. Los cambios reales de estado se guardan primero en SharedPreferences.
-2. La app intenta iniciar sesión anónima si no existe sesión Firebase.
-3. Se envía un batch a Firestore usando los UUID locales como IDs de documento.
-4. Solo después de la confirmación del batch se eliminan los eventos de la cola local.
-5. Si falla Wi-Fi, autenticación o Firestore, los eventos permanecen en el dispositivo para el siguiente reintento.
+## Reglas Cloud Firestore
 
-La cola local tiene un máximo de 200 eventos. La consulta al WeMos se realiza mientras MainActivity está activa; la sincronización no es un servicio persistente de fondo.
+\`firestore.rules\` sigue limitando la bitácora \`control_acceso_eventos\` a usuarios autenticados y valida el UID y la estructura del evento. La app elimina un evento de la cola local solo después de confirmar el batch.
 
-## Seguridad
+## Red y modo de operación
 
-- No publicar google-services.json en un repositorio público.
-- No almacenar claves privadas de cuentas de servicio en Android.
-- SHA-256 del firmware es un checksum y no autentica al dispositivo.
-- El enlace HTTP local con el WeMos no está cifrado; usarlo solo en una red de laboratorio protegida.
+El firmware crea la red local \`SistemaControlAcceso\` (contraseña inicial \`12345678\`, IP \`192.168.4.1\`) para HTTP directo. También puede conectarse como estación WiFi a un router/hotspot 2.4 GHz con Internet.
 
+- **Solo AP WeMos:** el teléfono se conecta a \`SistemaControlAcceso\` y controla por HTTP local. Esta red no provee Internet por defecto; las operaciones Firebase quedan pendientes/no disponibles.
+- **Router con Internet:** conecta WeMos y teléfono al mismo router. El Monitor serie muestra la IP STA del WeMos; usa esa IP en el campo de la app. Android y WeMos pueden acceder a RTDB y Firestore.
 
-## Publicar las reglas de Firestore
+## Publicar reglas
 
-El archivo firestore.rules está en la raíz del repositorio. Después de autenticar Firebase CLI con una cuenta que tenga permisos sobre el proyecto, selecciona el proyecto correcto y ejecuta:
+Después de configurar Firebase CLI con la cuenta propietaria:
 
-```bash
+\`\`\`bash
 firebase login
-firebase use --add
-firebase deploy --only firestore:rules
-```
+firebase use sistemacontrolacceso-ec360
+firebase deploy --only database,firestore:rules
+\`\`\`
 
-Las reglas están preparadas en el repositorio, pero todavía deben desplegarse en el proyecto Firebase con una sesión autorizada del propietario.
+Revisa siempre que el proyecto activo sea \`sistemacontrolacceso-ec360\` antes de desplegar.
 
-## Verificación de compilación
+## Seguridad y límites
 
-El workflow .github/workflows/android-build.yml compila :app:assembleDebug en GitHub Actions al actualizar Copy-Main. Se ejecuta sin google-services.json porque los plugins de Google Services y Crashlytics se aplican condicionalmente cuando el archivo local existe.
-
-Cuando se agregue google-services.json en app/, el workflow también compilará con los plugins de Firebase activos. El archivo se mantiene excluido de Git.
+- Las reglas RTDB identifican al dispositivo mediante Email/Password y su correo.
+- Los comandos llevan un SHA-256 truncado para detectar alteraciones accidentales; no es HMAC ni autentica el hardware. La autorización proviene de Firebase Auth y reglas.
+- HTTP local no cifra tráfico. Úsalo solo en red de laboratorio controlada.
+- El AP de demostración debe cambiar su contraseña antes de cualquier despliegue.
+- La operación Firebase requiere Internet en ambos extremos. La app no puede obtener Internet automáticamente a través del AP propio del ESP8266.
+- El firmware directo nuevo corresponde al montaje con sensores/servo conectados al WeMos. El firmware anterior \`firmware/WemosFirebase/WemosFirebase.ino\` corresponde a una arquitectura distinta de puente UART con Arduino Uno y no debe mezclarse con el montaje directo.
