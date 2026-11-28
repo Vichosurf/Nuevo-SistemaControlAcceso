@@ -9,7 +9,7 @@ Paquete Android: com.example.sistemacontrolacceso.
 2. El archivo app/google-services.json ya está incluido y coincide con el proyecto sistemacontrolacceso-ec360 y el paquete com.example.sistemacontrolacceso. Si cambias el registro Android o el proyecto, descárgalo de nuevo desde Firebase Console.
 3. Habilita Anonymous en Authentication para el prototipo Android/Firestore/RTDB.
 4. Si vas a utilizar el inicio de sesión Google nativo, configura además el proveedor Google, los SHA-1/SHA-256 y el OAuth Client ID Web.
-5. Copia firebase.properties.example como firebase.properties en la raíz y completa firebase_database_url con la URL real de Realtime Database. No inventes ni adivines esa URL.
+5. Copia firebase.properties.example como firebase.properties en la raíz y completa firebase_database_url con la URL real de Realtime Database. La URL proporcionada para este proyecto es `https://sistemacontrolacceso-ec360-default-rtdb.firebaseio.com/`.
 
 ## Firebase Realtime Database
 
