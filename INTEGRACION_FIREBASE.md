@@ -1,32 +1,53 @@
-# Integración Firebase / Google / Wemos
+# Integración Firebase / Android / WeMos
 
-Este repositorio incorpora el flujo de autenticación Google-Firebase en Android y la comunicación de la aplicación con un Wemos ESP8266 a través de Firebase Realtime Database.
+El repositorio contiene dos variantes de firmware. Para el montaje actual con los sensores y actuadores conectados directamente al WeMos D1, utiliza la variante nueva descrita primero.
 
-## Archivos relevantes
-- `app/google-services.json`: descargar desde la configuración de la app Android en Firebase Console; no se incluye en Git.
-- `firebase.properties`: copiar desde `firebase.properties.example` y completar el OAuth Client ID Web; no se incluye en Git.
-- `firebase.database.rules.json`: reglas iniciales que exigen usuario autenticado.
-- `firmware/WemosFirebase/WemosFirebase.ino`: puente Wi-Fi/Firebase para Wemos ESP8266.
-- `firmware/ArduinoUno/ArduinoUnoControlAcceso.ino`: control de sensores, LEDs y servo en Arduino Uno.
+## Variante recomendada: WeMos D1 directo
 
-## Flujo de ejecución
-1. Firebase Console: registrar el paquete `com.example.sistemacontrolacceso`.
-2. Habilitar Google en Authentication y registrar SHA-1/SHA-256 de depuración.
-3. Habilitar Realtime Database y publicar las reglas.
-4. Crear un usuario de dispositivo con Email/Password para el Wemos.
-5. Configurar los dos archivos locales de Firebase.
-6. Abrir en Android Studio la carpeta raíz (donde está `settings.gradle.kts`), usar JDK 17 y SDK 35, sincronizar y ejecutar.
-7. Iniciar sesión con Google; solo después se abre MainActivity.
-8. Cargar `ArduinoUnoControlAcceso.ino` en Arduino Uno.
-9. Cargar `WemosFirebase.ino` en el Wemos con credenciales locales.
-10. Cablear UART entre ambas placas con divisor resistivo en la línea Arduino TX -> Wemos RX y GND común.
-11. Comprobar telemetría y órdenes en RTDB.
+Archivo: firmware/WemosDirectFirebase/WemosDirectFirebase.ino
 
-## Esquema de datos
-- `/sensores/distancia` (cm)
-- `/sensores/luz` (ADC)
-- `/comandos/ultimo`: `seq`, `comando`, `payload`, `timestamp`, `checksum`
-- `/acceso`: `barreraAbierta`, `anguloServo`, `actualizadoEn`
+- El ESP8266 crea un punto de acceso para control local por HTTP.
+- También se conecta a un router 2.4 GHz para acceder a Firebase Realtime Database.
+- Android utiliza HTTP local como ruta directa y refleja el comando en RTDB cuando hay Internet.
+- Si HTTP no está disponible, Android intenta enviar el comando por RTDB y espera la confirmación del WeMos.
+- El WeMos publica telemetría en /sensores y estado/confirmación en /acceso.
 
-## Advertencias
-El sketch es una base de integración que requiere validación con el cableado y placa exactos. El montaje documentado con Arduino Uno no equivale a un Wemos ESP8266; Arduino Uno necesita un módulo Wi-Fi compatible o se debe cambiar el microcontrolador. El Arduino Uno controla sensores y salidas; el Wemos es el puente Wi-Fi/Firebase y convierte órdenes RTDB a tramas UART. El checksum sirve para detectar alteraciones accidentales y no reemplaza firmas, roles ni reglas de autorización. Los pines publicados son una propuesta y deben cotejarse con el cableado físico. Las reglas iniciales permiten lectura/escritura a cualquier usuario autenticado: deben endurecerse antes de un despliegue real, separando permisos de operador y dispositivo. La guía de la asignatura también pide validar la comunicación serial, la reconexión, consumo energético e integridad mediante pruebas físicas.
+No requiere Arduino Uno ni comunicación UART.
+
+## Firebase Android
+
+1. Package: com.example.sistemacontrolacceso.
+2. Colocar google-services.json localmente en app/google-services.json.
+3. Habilitar Anonymous en Firebase Authentication para el prototipo.
+4. Crear la instancia Realtime Database y configurar su URL real en firebase.properties.
+5. Cloud Firestore se utiliza separadamente para la bitácora de eventos de la aplicación.
+
+## Firebase WeMos
+
+1. Habilitar Email/Password en Firebase Authentication.
+2. Crear un usuario exclusivo del dispositivo; el correo debe coincidir con las reglas de RTDB.
+3. Crear firmware/WemosDirectFirebase/secrets.h copiando secrets.example.h y completar Wi-Fi, API key, Database URL y credenciales. secrets.h no se sube a Git.
+4. Instalar ESP8266 Core, Firebase ESP Client (Mobizt) y Servo.
+5. Publicar firebase.database.rules.json en el proyecto Firebase correcto.
+
+## Alternativa heredada: Arduino Uno + WeMos puente UART
+
+El archivo firmware/WemosFirebase/WemosFirebase.ino conserva la arquitectura anterior en que:
+- Arduino Uno controla sensores/actuadores.
+- WeMos funciona como puente a Firebase RTDB.
+- Ambas placas intercambian tramas por UART (SoftwareSerial).
+
+Solo utiliza esa variante si tu circuito físico incluye Arduino Uno y el cableado UART descrito en el propio sketch. No cargues simultáneamente ambos firmware en una misma placa.
+
+## Datos de Firebase
+
+Estructura RTDB prevista:
+- /sensores: distancia, luz, barrera, modo, RSSI, IP y hora de actualización.
+- /comandos/ultimo: seq, comando, payload, timestamp y checksum.
+- /acceso: barrera, ángulo, motivo, IP y secuencia confirmada.
+
+La aplicación mantiene además Cloud Firestore para sus eventos de auditoría. La RTDB y Firestore tienen funciones diferentes.
+
+## Restricciones
+
+El enlace HTTP local no cifra tráfico. El checksum es una detección básica de alteraciones accidentales, no una firma ni un método de autenticación. Las reglas y cuentas del dispositivo deben revisarse antes de cualquier despliegue real. La conexión Firebase requiere que el WeMos y el teléfono tengan Internet; el AP propio del WeMos no comparte Internet con el teléfono por defecto.
