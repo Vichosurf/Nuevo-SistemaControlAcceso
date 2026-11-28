@@ -17,7 +17,7 @@ No requiere Arduino Uno ni comunicación UART.
 ## Firebase Android
 
 1. Package: com.example.sistemacontrolacceso.
-2. Colocar google-services.json localmente en app/google-services.json.
+2. El archivo app/google-services.json ya está incluido y corresponde al proyecto sistemacontrolacceso-ec360 y al paquete com.example.sistemacontrolacceso.
 3. Habilitar Anonymous en Firebase Authentication para el prototipo.
 4. Crear la instancia Realtime Database y configurar su URL real en firebase.properties.
 5. Cloud Firestore se utiliza separadamente para la bitácora de eventos de la aplicación.
@@ -27,7 +27,7 @@ No requiere Arduino Uno ni comunicación UART.
 1. Habilitar Email/Password en Firebase Authentication.
 2. Crear un usuario exclusivo del dispositivo; el correo debe coincidir con las reglas de RTDB.
 3. Crear firmware/WemosDirectFirebase/secrets.h copiando secrets.example.h y completar Wi-Fi, API key, Database URL y credenciales. secrets.h no se sube a Git.
-4. Instalar ESP8266 Core, Firebase ESP Client (Mobizt) y Servo.
+4. Instalar ESP8266 Core, FirebaseClient de Mobizt y Servo para la variante de firmware directo.
 5. Publicar firebase.database.rules.json en el proyecto Firebase correcto.
 
 ## Alternativa heredada: Arduino Uno + WeMos puente UART
