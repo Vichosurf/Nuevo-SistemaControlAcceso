@@ -28,7 +28,7 @@ if (file("google-services.json").exists()) {
 
 android {
     namespace = "com.example.sistemacontrolacceso"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.sistemacontrolacceso"
