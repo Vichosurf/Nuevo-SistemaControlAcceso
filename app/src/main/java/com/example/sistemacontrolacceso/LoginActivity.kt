@@ -57,7 +57,7 @@ class LoginActivity : AppCompatActivity() {
                 mostrarError("Google no entregó un ID token. Revisa el OAuth Client ID Web y el SHA-1 en Firebase.")
                 return@registerForActivityResult
             }
-            val credential = GoogleAuthProvider.getCredential(token, null)
+            val credential = GoogleAuthProvider.getCredential(token, null as String?)
             FirebaseAuth.getInstance().signInWithCredential(credential)
                 .addOnSuccessListener { auth ->
                     val user = auth.user
