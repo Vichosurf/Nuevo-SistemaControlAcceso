@@ -6,9 +6,9 @@
 
 **Prototipo académico de aplicación Android nativa para monitoreo y control de accesos en entornos operacionales.**
 
-**Desarrolladores:** Vicente Vega Arroyo · Cristobal Jara · **Formación:** Analista Programador, INACAP Osorno  
+**Desarrollador:** Vicente Vega Arroyo · **Formación:** Analista Programador, INACAP Osorno  
 **Código:** Kotlin · Android Studio · interfaz Android en XML  
-**Repositorio:** https://github.com/Vichosurf/SistemaControlAcceso
+**Repositorio:** https://github.com/Vichosurf/Nuevo-SistemaControlAcceso.git
 
 > **Estado de la evidencia (21/10/2026).** La documentación reúne capturas reales de la aplicación Android, una fotografía del circuito de prueba y un video breve del montaje con Arduino encendido e indicadores LED cambiando de estado. Estas evidencias muestran una **demostración física de laboratorio**, pero no bastan para afirmar que la app Android se comunica directamente con el Arduino, que el servomotor abre una barrera ni que los sensores tienen una lectura calibrada. No se ha realizado auditoría de código ni certificación de seguridad.
 
@@ -139,7 +139,7 @@ Aspectos que deben revisarse antes de representar la aplicación como segura:
 2. Clonar el repositorio:
 
    ```bash
-   git clone https://github.com/Vichosurf/SistemaControlAcceso.git
+   git clone https://github.com/Vichosurf/Nuevo-SistemaControlAcceso.git
    ```
 3. Abrir la carpeta clonada en Android Studio.
 4. Esperar la sincronización de Gradle; revisar los requisitos que indique el proyecto.
@@ -160,9 +160,8 @@ Aspectos que deben revisarse antes de representar la aplicación como segura:
 
 ## 12. Autoría y contexto
 
-**Vicente Vega Arroyo**
-**Cristobal Jara**
-Estudiantes de Analista Programador, INACAP Osorno.  
+**Vicente Vega Arroyo**  
+Estudiante de Analista Programador, INACAP Osorno.  
 Proyecto académico de desarrollo móvil y control operacional.  
 [Perfil de GitHub](https://github.com/Vichosurf)
 
