@@ -34,6 +34,21 @@ La estructura de datos definida por el código utiliza:
 
 La integración está programada, pero su comunicación física extremo a extremo sigue pendiente de validación.
 
+## Lógica automática de la barrera
+
+El firmware inicia en modo automático y usa el sensor ultrasónico HC-SR04 como condición de proximidad:
+- Si detecta un objeto a **20 cm o menos**, abre la barrera de demostración: servo a 90°, LED rojo encendido y verde apagado.
+- Cuando deja de detectar un objeto dentro del umbral, mantiene la barrera abierta durante **3 segundos** y luego la cierra: servo a 0°, LED verde encendido y rojo apagado.
+- La LDR se conserva para monitoreo ambiental y telemetría; no dispara la apertura automática.
+- El control manual utiliza /abrir y /cerrar. La ruta /auto devuelve el firmware al modo automático.
+- La aplicación permite seleccionar automático, apertura manual o cierre manual y envía la orden al WeMos por HTTP local; si HTTP no responde, WemosController contempla Firebase RTDB como alternativa.
+
+El umbral de 20 cm y la espera de 3 segundos son parámetros iniciales de demostración. Deben calibrarse con el montaje real antes de extraer conclusiones sobre precisión o seguridad.
+
+## Estado visual de conexión
+
+MainActivity consulta el estado del WeMos aproximadamente cada segundo mientras la pantalla principal está activa. Cuando el dispositivo responde por HTTP local o Firebase, la etiqueta de estado se muestra en verde; si ninguno de los dos canales responde, muestra **WEMOS DESCONECTADO** en rojo. La comprobación se detiene cuando la actividad pasa a pausa.
+
 ## Notificaciones Android
 
 MainActivity.kt consulta el estado del WeMos aproximadamente cada segundo mientras la pantalla principal está activa. La primera lectura establece una referencia y las lecturas posteriores generan una notificación cuando cambia el estado:
@@ -41,7 +56,7 @@ MainActivity.kt consulta el estado del WeMos aproximadamente cada segundo mientr
 - Barrera abierta: “LED ROJO: BARRERA ABIERTA”, prioridad alta.
 - Barrera cerrada: “LED VERDE: BARRERA CERRADA”, prioridad predeterminada.
 
-El mensaje puede incluir motivo, distancia y valor ADC de luminosidad. El sondeo se detiene cuando la actividad pasa a pausa; esta función no implementa notificaciones push en segundo plano con Firebase Cloud Messaging. El color se deduce del estado lógico informado por el WeMos, no de una medición eléctrica del LED físico. La recepción en un teléfono debe probarse con el permiso POST_NOTIFICATIONS concedido cuando corresponda.
+El mensaje puede incluir motivo, distancia y valor ADC de luminosidad. El sondeo se detiene cuando la actividad pasa a pausa; esta función no implementa notificaciones push en segundo plano con Firebase Cloud Messaging. El color se deduce del estado lógico informado por el WeMos, no de una medición eléctrica del LED físico. La recepción en un teléfono debe probarse con el permiso POST_NOTIFICATIONS concedido cuando corresponda. El estado verde/rojo de conexión y las notificaciones ya están incorporados en el código, pero no se consideran validados en todos los escenarios hasta realizar ensayos repetibles con el teléfono y el hardware.
 
 ## Estado de validación
 

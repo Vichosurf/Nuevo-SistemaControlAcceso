@@ -22,14 +22,29 @@ Se corrigió la construcción del checksum para ESP8266: String::toUpperCase() m
 ### Aplicación Android
 - Gradle declara versionName 1.2 y versionCode 3.
 - WemosController intenta primero HTTP local y contempla RTDB como alternativa.
-- MainActivity.kt consulta el estado mientras la actividad está reanudada.
+- MainActivity.kt consulta el estado mientras la actividad está reanudada. Si el WeMos responde, muestra estado conectado en verde; si HTTP y RTDB no responden, muestra DESCONECTADO en rojo.
+- El selector de operación envía al WeMos los modos AUTO, ABRIR y CERRAR por HTTP o Firebase, según la disponibilidad.
 - Se incorporó detección de cambios abierto/cerrado y notificación mediante NotificationHelper.
 - Abierta: LED ROJO: BARRERA ABIERTA. Cerrada: LED VERDE: BARRERA CERRADA.
 - POST_NOTIFICATIONS está declarado en el manifiesto y el helper evita enviar la notificación cuando falta el permiso requerido.
 
 La lógica de notificaciones no sondea cuando la actividad pasa a pausa y no sustituye una solución push en segundo plano. La app infiere rojo/verde del estado lógico recibido; no mide el estado eléctrico del LED.
 
-## 2. Registro comunicado de compilación y carga
+## 2. Lógica automática incorporada
+
+El firmware inicia en modo automático:
+- Abre si la distancia HC-SR04 es válida y menor o igual a 20 cm.
+- Al abrir, solicita 90° al servo, enciende LED rojo y apaga LED verde.
+- Si no hay detección dentro del umbral, espera 3 segundos y cierra; solicita 0°, enciende LED verde y apaga LED rojo.
+- La LDR se publica como lectura ambiental, pero no participa en la decisión de apertura automática.
+- /abrir y /cerrar establecen control manual; /auto devuelve al modo automático.
+- Los comandos Firebase compatibles son ABRIR, CERRAR y AUTO.
+
+La aplicación Android envía el modo seleccionado al controlador WeMos. El estado de conexión se presenta en verde cuando una consulta obtiene respuesta y en rojo como WEMOS DESCONECTADO cuando no hay respuesta de ninguno de los canales configurados.
+
+**Advertencia de validación:** la lógica se encuentra incorporada en código; su comportamiento físico con objeto cercano/alejado debe probarse y documentarse antes de marcarlo como aprobado.
+
+## 3. Registro comunicado de compilación y carga
 
 | Elemento | Resultado informado |
 |---|---|
@@ -45,7 +60,7 @@ La lógica de notificaciones no sondea cuando la actividad pasa a pausa y no sus
 
 **Límite de la evidencia:** esto acredita transferencia y verificación del programa en flash. No demuestra que setup() haya terminado, que Wi-Fi esté conectado, que HTTP responda o que Firebase se comunique.
 
-## 3. Diagnóstico pendiente del Monitor Serie
+## 4. Diagnóstico pendiente del Monitor Serie
 
 Después de la carga, el Monitor Serie se abrió a 115200 baudios y se pulsó RESET, pero no se observaron mensajes. La causa no está determinada. Repetir la comprobación con el circuito aislado y revisar puerto, cable USB de datos, velocidad y reinicio:
 
@@ -55,7 +70,7 @@ Después de la carga, el Monitor Serie se abrió a 115200 baudios y se pulsó RE
 4. Si sigue en blanco, probar 74880 baudios solo para revisar el mensaje de arranque de la ROM. Ese mensaje no demuestra que el sketch haya iniciado.
 5. Revisar cable USB de datos, puerto físico y selección de placa; volver a cargar y repetir.
 
-## 4. Matriz de pruebas
+## 5. Matriz de pruebas
 
 | ID | Prueba | Estado | Evidencia necesaria para cerrar |
 |---|---|---|---|
@@ -65,6 +80,10 @@ Después de la carga, el Monitor Serie se abrió a 115200 baudios y se pulsó RE
 | NET-01 | Asociación AP y STA | Pendiente | IP AP, IP del router y mensajes de conexión. |
 | HTTP-01 | Consulta /estado | Pendiente | Respuesta HTTP 200 y JSON válido. |
 | ACT-01 | /abrir y /cerrar | Pendiente | Respuesta JSON, movimiento de servo y cambio de salidas LED. |
+| AUTO-01 | Objeto a 20 cm o menos | Código incorporado; prueba física pendiente | Registro de distancia, servo a 90°, LED rojo ON y verde OFF. |
+| AUTO-02 | Objeto se aleja a más de 20 cm | Código incorporado; prueba física pendiente | Tras 3 s sin detección, servo a 0°, LED verde ON y rojo OFF. |
+| AUTO-03 | Selector Auto/Manual en Android | Código incorporado; prueba en dispositivo pendiente | Verificar que AUTO/ABRIR/CERRAR cambia el modo físico del WeMos. |
+| NET-02 | Estado conexión en Android | Código incorporado; prueba de desconexión pendiente | Verde cuando recibe estado; rojo y texto DESCONECTADO si no responde HTTP ni RTDB. |
 | SEN-01 | HC-SR04 | Pendiente | Lecturas repetibles contra distancias de referencia. |
 | SEN-02 | LDR | Pendiente | Registro ADC en varias condiciones de iluminación. |
 | FB-01 | Firebase RTDB | Pendiente | Telemetría y estado visibles en RTDB con confirmación de secuencia. |
@@ -72,7 +91,7 @@ Después de la carga, el Monitor Serie se abrió a 115200 baudios y se pulsó RE
 | AND-02 | Permiso de notificaciones | Pendiente | Confirmar recepción con permiso concedido y comportamiento cuando se deniega. |
 | E2E-01 | Android–WeMos–Firebase | Pendiente | Registro continuo desde la acción en app hasta la respuesta física y la confirmación RTDB. |
 
-## 5. Seguridad y configuración local
+## 6. Seguridad y configuración local
 
 - Mantener secrets.h, firebase.properties y google-services.json fuera del repositorio.
 - No publicar contraseñas, claves de dispositivo ni datos de acceso.
