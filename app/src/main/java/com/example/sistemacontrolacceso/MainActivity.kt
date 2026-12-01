@@ -188,6 +188,30 @@ class MainActivity : AppCompatActivity() {
                                 "Motivo: ${estado.motivo} | Eventos recientes: ${estado.totalEventos}"
                             // La primera lectura establece la referencia inicial; solo se auditan cambios reales.
                             if (ultimoEstadoFisico != null && ultimoEstadoFisico != estado.abierta) {
+                                val tituloNotificacion = if (estado.abierta) {
+                                    "LED ROJO: BARRERA ABIERTA"
+                                } else {
+                                    "LED VERDE: BARRERA CERRADA"
+                                }
+                                val mensajeNotificacion = buildString {
+                                    append(if (estado.abierta) {
+                                        "El WeMos informó que la barrera está abierta (servomotor solicitado a 90°)."
+                                    } else {
+                                        "El WeMos informó que la barrera está cerrada (servomotor solicitado a 0°)."
+                                    })
+                                    append(" Motivo: ${estado.motivo}.")
+                                    if (estado.distancia >= 0) append(" Distancia: ${estado.distancia} cm.")
+                                    if (estado.luz >= 0) append(" Luminosidad: ${estado.luz} ADC.")
+                                }
+
+                                NotificationHelper.sendNotification(
+                                    context = this@MainActivity,
+                                    notificationId = 2100,
+                                    title = tituloNotificacion,
+                                    message = mensajeNotificacion,
+                                    isAlert = estado.abierta
+                                )
+
                                 SecurityManager.logEvent("WEMOS",
                                     if (estado.abierta) "BARRERA_ABIERTA" else "BARRERA_CERRADA",
                                     "Estado recibido desde hardware. Motivo: ${estado.motivo}", true)
@@ -624,20 +648,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Disparar Notificación de Alerta de Barrera Abierta
-        if (esAlerta && lastAlertState != true) {
-            NotificationHelper.sendNotification(
-                context = this,
-                notificationId = 2001,
-                title = "🚨 BARRERA ABIERTA - ACCESO AUTORIZADO",
-                message = "Detección a ${distancia}cm en zona oscura ($luz ADC). Servomotor a 90°. Ubicación: Planta OT.",
-                isAlert = true
-            )
-        }
-
-        // El estado físico proviene del endpoint /estado consultado cada segundo.
-        // Los controles de demostración locales no deben sobrescribir el estado del sensor.
-        lastAlertState = esAlerta
+        // Las notificaciones de estado físico se generan al recibir un cambio
+        // confirmado desde el endpoint /estado del WeMos, no desde valores locales
+        // de demostración o controles de la interfaz.
 
         actualizarUIEstado(esAlerta, distancia, luz, isEmergencyActive)
     }
