@@ -127,6 +127,18 @@ class WemosController {
                 .addOnSuccessListener { access ->
                     db.getReference("sensores").get()
                         .addOnSuccessListener { sensors ->
+                            val timestampAcceso = access.child("actualizadoEn").getValue(Long::class.javaObjectType) ?: 0L
+                            val timestampSensores = sensors.child("actualizadoEn").getValue(Long::class.javaObjectType) ?: 0L
+                            val ultimoLatido = maxOf(timestampAcceso, timestampSensores)
+                            val edadLatido = System.currentTimeMillis() - ultimoLatido
+                            val latidoVigente = ultimoLatido >= 1_700_000_000_000L &&
+                                edadLatido in 0L..15_000L
+
+                            if (!latidoVigente) {
+                                onResultado(false, null, "Firebase no tiene un latido reciente del WeMos; dispositivo desconectado o sin hora sincronizada.")
+                                return@addOnSuccessListener
+                            }
+
                             val open = access.child("barreraAbierta").getValue(Boolean::class.javaObjectType) ?: false
                             val barrier = access.child("barrera").getValue(String::class.java)
                                 ?: if (open) "abierta" else "cerrada"

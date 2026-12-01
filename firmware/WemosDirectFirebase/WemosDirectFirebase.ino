@@ -18,6 +18,7 @@
 #include <Servo.h>
 #include <FirebaseClient.h>
 #include <bearssl/bearssl_hash.h>
+#include <time.h>
 #include "secrets.h"
 
 const char* AP_SSID = "SistemaControlAcceso";
@@ -284,6 +285,8 @@ void iniciarWiFi() {
   WiFi.persistent(false);
   WiFi.mode(WIFI_AP_STA);
   WiFi.setSleepMode(WIFI_NONE_SLEEP);
+  // Firebase requiere hora de red para publicar latidos verificables.
+  configTime(0, 0, "pool.ntp.org", "time.nist.gov");
 
   bool apOk = WiFi.softAP(AP_SSID, AP_PASSWORD);
 
@@ -354,9 +357,17 @@ void solicitarSecuenciaInicial() {
                "initialAck");
 }
 
+long long timestampEpochMs() {
+  time_t ahora = time(nullptr);
+  // Sin sincronizacion NTP no se publica un timestamp falso como si fuera actual.
+  if (ahora < 1700000000) return 0;
+  return static_cast<long long>(ahora) * 1000LL;
+}
+
 void publicarTelemetria() {
   if (!firebaseApp.ready()) return;
 
+  const long long timestampActual = timestampEpochMs();
   String sensores = "{";
   sensores += "\"distancia\":" + String(distanciaCm) + ",";
   sensores += "\"luz\":" + String(lecturaLuz) + ",";
@@ -364,7 +375,7 @@ void publicarTelemetria() {
   sensores += "\"modo\":\"" + modoSistema + "\",";
   sensores += "\"rssi\":" + String(WiFi.RSSI()) + ",";
   sensores += "\"ip\":\"" + WiFi.localIP().toString() + "\",";
-  sensores += "\"actualizadoEn\":" + String(millis());
+  sensores += "\"actualizadoEn\":" + String(timestampActual);
   sensores += "}";
 
   database.set<object_t>(firebaseClient,
@@ -383,7 +394,7 @@ void publicarTelemetria() {
   acceso += "\"motivo\":\"" + motivoEstado + "\",";
   acceso += "\"ip\":\"" + WiFi.localIP().toString() + "\",";
   acceso += "\"secuenciaComandoConfirmada\":" + numero64(ultimaSecuenciaConfirmada) + ",";
-  acceso += "\"actualizadoEn\":" + String(millis());
+  acceso += "\"actualizadoEn\":" + String(timestampActual);
   acceso += "}";
 
   database.set<object_t>(firebaseClient,
