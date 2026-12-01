@@ -39,6 +39,7 @@ El firmware inicia en modo automático:
 - La LDR se publica como lectura ambiental, pero no participa en la decisión de apertura automática.
 - /abrir y /cerrar establecen control manual; /auto devuelve al modo automático.
 - Los comandos Firebase compatibles son ABRIR, CERRAR y AUTO.
+- Para validar estado remoto, el firmware publica actualizadoEn con hora epoch sincronizada por NTP; Android solo considera vigente un latido de hasta 15 segundos. Si no hay hora sincronizada o el latido vence, Firebase no debe mostrar el dispositivo como conectado.
 
 La aplicación Android envía el modo seleccionado al controlador WeMos. El estado de conexión se presenta en verde cuando una consulta obtiene respuesta y en rojo como WEMOS DESCONECTADO cuando no hay respuesta de ninguno de los canales configurados.
 
@@ -58,7 +59,7 @@ La aplicación Android envía el modo seleccionado al controlador WeMos. El esta
 | Finalización | Hard resetting via RTS pin... |
 | Resultado | Transferencia y verificación de escritura completadas |
 
-**Límite de la evidencia:** esto acredita transferencia y verificación del programa en flash. No demuestra que setup() haya terminado, que Wi-Fi esté conectado, que HTTP responda o que Firebase se comunique.
+**Límite de la evidencia:** el registro corresponde a una revisión anterior del firmware. Acredita la transferencia de esa versión, pero no que la revisión actual con automatización por proximidad, /auto y marcas de tiempo NTP haya sido compilada o cargada.
 
 ## 4. Diagnóstico pendiente del Monitor Serie
 
@@ -75,8 +76,9 @@ Después de la carga, el Monitor Serie se abrió a 115200 baudios y se pulsó RE
 | ID | Prueba | Estado | Evidencia necesaria para cerrar |
 |---|---|---|---|
 | FW-01 | Compilación firmware | Correcta, informada | Salida de compilación sin errores. |
-| FW-02 | Carga a flash | Correcta, informada | Registro Hash of data verified. |
-| FW-03 | Inicio firmware | Pendiente | Mensajes serie después de RESET. |
+| FW-02 | Carga de revisión anterior | Correcta, informada | Registro Hash of data verified; no corresponde a la última revisión. |
+| FW-03 | Compilar y cargar revisión actual | Pendiente | Cargar la versión de main con proximidad a 20 cm, cierre en 3 s, /auto y latido NTP. |
+| FW-04 | Inicio de revisión actual | Pendiente | Mensajes serie después de RESET y de cargar el código actualizado. |
 | NET-01 | Asociación AP y STA | Pendiente | IP AP, IP del router y mensajes de conexión. |
 | HTTP-01 | Consulta /estado | Pendiente | Respuesta HTTP 200 y JSON válido. |
 | ACT-01 | /abrir y /cerrar | Pendiente | Respuesta JSON, movimiento de servo y cambio de salidas LED. |

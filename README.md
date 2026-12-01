@@ -5,7 +5,7 @@ Prototipo académico para supervisar y controlar una barrera de demostración me
 **Autor:** Vicente Vega Arroyo · **Asignatura:** Aplicaciones Móviles para IoT (TI3042) · **Institución:** INACAP Osorno  
 **Repositorio:** https://github.com/Vichosurf/Nuevo-SistemaControlAcceso.git
 
-> **Estado al 1 de diciembre de 2026.** El firmware WemosDirectFirebase.ino fue compilado y cargado a la WeMos. El registro de programación indicó 307.472 bytes escritos al 100 % y “Hash of data verified”. Después del reinicio, el Monitor Serie a 115200 baudios permaneció en blanco. Por ello, está verificada la transferencia del firmware, pero no el arranque, la conexión Wi-Fi, los endpoints HTTP ni Firebase. La lógica de notificaciones Android está incorporada en el código, pero todavía debe probarse en un teléfono.
+> **Estado al 1 de diciembre de 2026.** Una revisión anterior del firmware fue compilada y cargada a la WeMos: el registro comunicó 307.472 bytes escritos al 100 % y “Hash of data verified”. El Monitor Serie quedó en blanco tras el reinicio. Después se incorporó en Git una nueva revisión con control automático por proximidad, ruta /auto, indicador de conexión y validación de latido Firebase. **Esta revisión más reciente aún debe compilarse y cargarse nuevamente en la placa**; el registro de carga anterior no corresponde a esta versión.
 
 ## Arquitectura
 
@@ -21,7 +21,8 @@ Prototipo académico para supervisar y controlar una barrera de demostración me
 |---|---|
 | /estado | Devuelve el estado y lecturas en JSON. |
 | /abrir | Solicita apertura de la barrera de demostración. |
-| /cerrar | Solicita cierre de la barrera de demostración. |
+| /cerrar | Solicita cierre manual de la barrera de demostración. |
+| /auto | Devuelve el control al modo automático por proximidad. |
 
 El firmware trabaja en modo AP+STA: crea un punto de acceso local (IP de referencia 192.168.4.1) e intenta asociarse a un router de 2,4 GHz. El punto de acceso local no entrega Internet por sí mismo.
 
@@ -39,7 +40,7 @@ La integración está programada, pero su comunicación física extremo a extrem
 El firmware inicia en modo automático y usa el sensor ultrasónico HC-SR04 como condición de proximidad:
 - Si detecta un objeto a **20 cm o menos**, abre la barrera de demostración: servo a 90°, LED rojo encendido y verde apagado.
 - Cuando deja de detectar un objeto dentro del umbral, mantiene la barrera abierta durante **3 segundos** y luego la cierra: servo a 0°, LED verde encendido y rojo apagado.
-- La LDR se conserva para monitoreo ambiental y telemetría; no dispara la apertura automática.
+- La LDR se conserva para monitoreo ambiental y telemetría; no dispara la apertura automática. El umbral de 20 cm y el retardo de cierre de 3 segundos son valores iniciales y deben calibrarse con el montaje real.
 - El control manual utiliza /abrir y /cerrar. La ruta /auto devuelve el firmware al modo automático.
 - La aplicación permite seleccionar automático, apertura manual o cierre manual y envía la orden al WeMos por HTTP local; si HTTP no responde, WemosController contempla Firebase RTDB como alternativa.
 
@@ -56,15 +57,16 @@ MainActivity.kt consulta el estado del WeMos aproximadamente cada segundo mientr
 - Barrera abierta: “LED ROJO: BARRERA ABIERTA”, prioridad alta.
 - Barrera cerrada: “LED VERDE: BARRERA CERRADA”, prioridad predeterminada.
 
-El mensaje puede incluir motivo, distancia y valor ADC de luminosidad. El sondeo se detiene cuando la actividad pasa a pausa; esta función no implementa notificaciones push en segundo plano con Firebase Cloud Messaging. El color se deduce del estado lógico informado por el WeMos, no de una medición eléctrica del LED físico. La recepción en un teléfono debe probarse con el permiso POST_NOTIFICATIONS concedido cuando corresponda. El estado verde/rojo de conexión y las notificaciones ya están incorporados en el código, pero no se consideran validados en todos los escenarios hasta realizar ensayos repetibles con el teléfono y el hardware.
+El mensaje puede incluir motivo, distancia y valor ADC de luminosidad. El sondeo se detiene cuando la actividad pasa a pausa; esta función no implementa notificaciones push en segundo plano con Firebase Cloud Messaging. El color se deduce del estado lógico informado por el WeMos, no de una medición eléctrica del LED físico. La recepción en un teléfono debe probarse con el permiso POST_NOTIFICATIONS concedido cuando corresponda. El estado verde/rojo de conexión y las notificaciones ya están incorporados en el código, pero no se consideran validados en todos los escenarios hasta realizar ensayos repetibles con el teléfono y el hardware. Para el respaldo Firebase, Android valida que el latido del WeMos (actualizadoEn) sea reciente, dentro de 15 segundos; el firmware requiere sincronizar la hora por NTP para que ese indicador remoto sea confiable.
 
 ## Estado de validación
 
 | Prueba | Estado |
 |---|---|
 | Compilación firmware | Correcta, según resultado informado de Arduino IDE. |
-| Carga firmware | Transferencia verificada: COM9, 4 MB detectados, 307.472 bytes, 100 %, hash verificado. |
-| Inicio del firmware | Pendiente: Monitor Serie en blanco después de RESET. |
+| Carga de revisión anterior | Transferencia verificada: COM9, 4 MB detectados, 307.472 bytes, 100 %, hash verificado. No corresponde a la última revisión automática. |
+| Compilar y cargar revisión automática actual | Pendiente: compilar y transferir la versión con proximidad, modo /auto y latido NTP. |
+| Inicio de revisión actual | Pendiente: revisar mensajes serie después de la nueva carga. |
 | Wi-Fi AP/STA | Pendiente de respuesta de red reproducible. |
 | HTTP /estado, /abrir y /cerrar | Pendiente. |
 | HC-SR04, LDR, servo y LED físicos | Pendiente de pruebas y mediciones. |
