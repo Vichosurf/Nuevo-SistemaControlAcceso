@@ -248,13 +248,6 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 }
-            } else {
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed) {
-                        tvWirelessStatus.text = "Estado: WEMOS DESCONECTADO"
-                        tvWirelessStatus.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.wireless_disconnected))
-                    }
-                }
             }
             wemosPollHandler.postDelayed(this, 1000)
         }
