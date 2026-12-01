@@ -174,7 +174,9 @@ class MainActivity : AppCompatActivity() {
                     runOnUiThread {
                         if (isFinishing || isDestroyed) return@runOnUiThread
                         if (exito && estado != null) {
-                            tvWirelessStatus.text = "Estado: WEMOS CONECTADO (${estado.ip})"
+                            val canalEstado = if (mensaje.contains("Firebase", ignoreCase = true)) " vía Firebase" else ""
+                            tvWirelessStatus.text = "Estado: WEMOS CONECTADO${canalEstado} (${estado.ip})"
+                            tvWirelessStatus.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.wireless_connected))
                             tvDistanceValue.text = if (estado.distancia >= 0) "${estado.distancia} cm" else "N/A"
                             tvLightValue.text = if (estado.luz >= 0) estado.luz.toString() else "N/A"
                             if (estado.distancia >= 0) seekBarDistance.progress = estado.distancia.coerceIn(0, seekBarDistance.max)
@@ -233,9 +235,17 @@ class MainActivity : AppCompatActivity() {
                                 }
                             }
                         } else {
-                            tvWirelessStatus.text = "Estado: WEMOS SIN CONEXIÓN"
+                            tvWirelessStatus.text = "Estado: WEMOS DESCONECTADO"
+                            tvWirelessStatus.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.wireless_disconnected))
                             tvEstado.text = mensaje
                         }
+                    }
+                }
+            } else {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        tvWirelessStatus.text = "Estado: WEMOS DESCONECTADO"
+                        tvWirelessStatus.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.wireless_disconnected))
                     }
                 }
             }
@@ -622,7 +632,8 @@ class MainActivity : AppCompatActivity() {
      * Evalúa el estado del sistema combinando:
      * 1. Switch de Anulación de Emergencia.
      * 2. Modo de Operación (Automático vs Forzado Manual).
-     * 3. Lógica de Sensores en Modo Automático (Distancia < Umbral Y Luz < Umbral).
+     * 3. Lógica automática física: proximidad del HC-SR04 dentro del umbral configurado.
+     * La LDR se monitorea, pero no dispara la apertura de la barrera.
      */
     private fun evaluarSistema() {
         val distancia = seekBarDistance.progress
@@ -639,7 +650,7 @@ class MainActivity : AppCompatActivity() {
                 R.id.rbModeForcedClosed -> esAlerta = false
                 else -> {
                     // Modo Automático por Sensores
-                    esAlerta = (distancia in 1..umbralDistancia) || (luz >= umbralLuz)
+                    esAlerta = (distancia in 1..umbralDistancia)
                 }
             }
         }
@@ -675,11 +686,7 @@ class MainActivity : AppCompatActivity() {
             tvLedGreenLabel.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
             tvLedGreenLabel.setTypeface(null, Typeface.NORMAL)
 
-            tvLogicDescription.text = if (distancia in 1..umbralDistancia) {
-                "¡ALERTA! Proximidad detectada a $distancia cm."
-            } else {
-                "¡ALERTA! Lectura LDR sobre el umbral: $luz ADC (umbral $umbralLuz)."
-            }
+            tvLogicDescription.text = "¡ALERTA! Proximidad detectada a $distancia cm; umbral $umbralDistancia cm."
         } else {
             tvStatusHeader.text = if (isEmergency) "ESTADO: ANULACIÓN DE EMERGENCIA" else "ESTADO NORMAL (REPOSO)"
             tvBarrierState.text = "BARRERA CERRADA"
@@ -706,7 +713,7 @@ class MainActivity : AppCompatActivity() {
             tvLogicDescription.text = if (isEmergency) {
                 "Anulación manual de emergencia activa por switch de seguridad."
             } else {
-                "Condiciones no cumplidas (Distancia: $distancia cm, Luz: $luz)."
+                "Sin objeto dentro del umbral de proximidad (distancia: $distancia cm). LDR: $luz ADC (solo monitoreo)."
             }
         }
     }

@@ -42,10 +42,13 @@ FirebaseApp firebaseApp;
 RealtimeDatabase database;
 
 String estadoBarrera = "cerrada";
-String modoSistema = "manual";
+String modoSistema = "automatico";
 String motivoEstado = "inicio";
+bool modoManual = false;
 long distanciaCm = 999;
 int lecturaLuz = 0;
+unsigned long ultimaDeteccion = 0;
+unsigned long ultimoDiagnostico = 0;
 
 unsigned long ultimaLecturaSensores = 0;
 unsigned long ultimaPublicacion = 0;
@@ -64,6 +67,8 @@ const unsigned long INTERVALO_SENSORES = 250;
 const unsigned long INTERVALO_FIREBASE = 2000;
 const unsigned long INTERVALO_COMANDO = 700;
 const unsigned long INTERVALO_REINTENTO_WIFI = 10000;
+const int UMBRAL_DISTANCIA_CM = 20;
+const unsigned long ESPERA_CIERRE_MS = 3000;
 
 String numero64(unsigned long long valor) {
   char buffer[24];
@@ -158,6 +163,7 @@ void actualizarSensores() {
 }
 
 void abrirBarrera(const String& motivo) {
+  bool cambio = (estadoBarrera != "abierta");
   estadoBarrera = "abierta";
   motivoEstado = motivo;
 
@@ -165,10 +171,14 @@ void abrirBarrera(const String& motivo) {
   digitalWrite(PIN_LED_ROJO, HIGH);
   digitalWrite(PIN_LED_VERDE, LOW);
 
-  Serial.println("[ACTUADOR] Barrera ABIERTA");
+  if (cambio) {
+    Serial.print("[ACTUADOR] Barrera ABIERTA -> ");
+    Serial.println(motivo);
+  }
 }
 
 void cerrarBarrera(const String& motivo) {
+  bool cambio = (estadoBarrera != "cerrada");
   estadoBarrera = "cerrada";
   motivoEstado = motivo;
 
@@ -176,7 +186,26 @@ void cerrarBarrera(const String& motivo) {
   digitalWrite(PIN_LED_ROJO, LOW);
   digitalWrite(PIN_LED_VERDE, HIGH);
 
-  Serial.println("[ACTUADOR] Barrera CERRADA");
+  if (cambio) {
+    Serial.print("[ACTUADOR] Barrera CERRADA -> ");
+    Serial.println(motivo);
+  }
+}
+
+void evaluarModoAutomatico(unsigned long ahora) {
+  if (modoManual) return;
+
+  // La apertura automatica depende de proximidad. La LDR se conserva
+  // como telemetria ambiental y no autoriza por si sola una apertura.
+  bool objetoCercano = (distanciaCm > 0 && distanciaCm <= UMBRAL_DISTANCIA_CM);
+
+  if (objetoCercano) {
+    ultimaDeteccion = ahora;
+    abrirBarrera("objeto_cercano");
+  } else if (estadoBarrera == "abierta" &&
+             ahora - ultimaDeteccion >= ESPERA_CIERRE_MS) {
+    cerrarBarrera("objeto_alejado");
+  }
 }
 
 String crearJsonEstado() {
@@ -196,6 +225,8 @@ String crearJsonEstado() {
   json += "\"motivo\":\"" + motivoEstado + "\",";
   json += "\"distancia\":" + String(distanciaCm) + ",";
   json += "\"luz\":" + String(lecturaLuz) + ",";
+  json += "\"umbralDistancia\":" + String(UMBRAL_DISTANCIA_CM) + ",";
+  json += "\"esperaCierreMs\":" + String(ESPERA_CIERRE_MS) + ",";
   json += "\"totalEventos\":0,";
   json += "\"secuenciaComandoConfirmada\":" + numero64(ultimaSecuenciaConfirmada);
   json += "}";
@@ -204,17 +235,31 @@ String crearJsonEstado() {
 
 void responderEstado() {
   actualizarSensores();
+  evaluarModoAutomatico(millis());
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json", crearJsonEstado());
 }
 
 void handleAbrir() {
+  modoManual = true;
+  modoSistema = "manual_abierta";
   abrirBarrera("comando_http_android");
   responderEstado();
 }
 
 void handleCerrar() {
+  modoManual = true;
+  modoSistema = "manual_cerrada";
   cerrarBarrera("comando_http_android");
+  responderEstado();
+}
+
+void handleAuto() {
+  modoManual = false;
+  modoSistema = "automatico";
+  ultimaDeteccion = millis();
+  actualizarSensores();
+  evaluarModoAutomatico(millis());
   responderEstado();
 }
 
@@ -224,6 +269,7 @@ void configurarServidorHttp() {
   server.on("/status", HTTP_GET, responderEstado);
   server.on("/abrir", HTTP_GET, handleAbrir);
   server.on("/cerrar", HTTP_GET, handleCerrar);
+  server.on("/auto", HTTP_GET, handleAuto);
 
   server.onNotFound([]() {
     server.send(404, "application/json",
@@ -369,9 +415,19 @@ void aplicarComandoFirebase(const String& json) {
   }
 
   if (comando == "ABRIR") {
+    modoManual = true;
+    modoSistema = "manual_abierta";
     abrirBarrera("comando_firebase_android");
   } else if (comando == "CERRAR") {
+    modoManual = true;
+    modoSistema = "manual_cerrada";
     cerrarBarrera("comando_firebase_android");
+  } else if (comando == "AUTO") {
+    modoManual = false;
+    modoSistema = "automatico";
+    ultimaDeteccion = millis();
+    actualizarSensores();
+    evaluarModoAutomatico(millis());
   } else {
     Serial.println("[Firebase] Comando no soportado.");
     return;
@@ -450,6 +506,8 @@ void setup() {
   digitalWrite(PIN_TRIG, LOW);
 
   servoBarrera.attach(PIN_SERVO);
+  modoManual = false;
+  modoSistema = "automatico";
   cerrarBarrera("inicio");
 
   iniciarWiFi();
@@ -458,6 +516,9 @@ void setup() {
   Serial.println("========================================");
   Serial.println("WeMos listo para Android por HTTP");
   Serial.println("URL local: http://192.168.4.1/estado");
+  Serial.println("Modo automatico por proximidad: <= 20 cm");
+  Serial.println("Cierre automatico: 3 s sin deteccion");
+  Serial.println("HTTP: /estado /abrir /cerrar /auto");
   Serial.println("Firebase requiere router 2.4 GHz con Internet");
   Serial.println("========================================");
 }
@@ -470,6 +531,7 @@ void loop() {
   if (ahora - ultimaLecturaSensores >= INTERVALO_SENSORES) {
     ultimaLecturaSensores = ahora;
     actualizarSensores();
+    evaluarModoAutomatico(ahora);
   }
 
   bool staConectado = WiFi.status() == WL_CONNECTED;
@@ -495,6 +557,18 @@ void loop() {
 
   if (staConectado && !firebaseIniciado) {
     iniciarFirebase();
+  }
+
+  if (ahora - ultimoDiagnostico >= 1000) {
+    ultimoDiagnostico = ahora;
+    Serial.print("[ESTADO] Distancia: ");
+    Serial.print(distanciaCm);
+    Serial.print(" cm | LDR: ");
+    Serial.print(lecturaLuz);
+    Serial.print(" | Barrera: ");
+    Serial.print(estadoBarrera);
+    Serial.print(" | Modo: ");
+    Serial.println(modoSistema);
   }
 
   if (firebaseIniciado) {
