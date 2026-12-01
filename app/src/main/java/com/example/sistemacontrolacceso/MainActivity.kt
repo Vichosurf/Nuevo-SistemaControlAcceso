@@ -167,7 +167,14 @@ class MainActivity : AppCompatActivity() {
         override fun run() {
             if (!wemosPollActivo || !::etIpWemos.isInitialized) return
             val ip = etIpWemos.text.toString().trim()
-            if (ip.isNotBlank() && !wemosConsultaEnCurso) {
+            if (ip.isBlank()) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        tvWirelessStatus.text = "Estado: WEMOS DESCONECTADO"
+                        tvWirelessStatus.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.wireless_disconnected))
+                    }
+                }
+            } else if (!wemosConsultaEnCurso) {
                 wemosConsultaEnCurso = true
                 wemos.consultarEstado(ip) { exito, estado, mensaje ->
                     wemosConsultaEnCurso = false
