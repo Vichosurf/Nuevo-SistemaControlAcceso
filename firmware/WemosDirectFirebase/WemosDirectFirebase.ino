@@ -94,7 +94,11 @@ String crearChecksum(unsigned long long seq,
                      unsigned long long timestamp) {
   String base = numero64(seq) + "|" + comando + "|" +
                 payload + "|" + numero64(timestamp);
-  return sha256Hex(base).substring(0, 8).toUpperCase();
+
+  // En ESP8266, String::toUpperCase() modifica el objeto y devuelve void.
+  String checksum = sha256Hex(base).substring(0, 8);
+  checksum.toUpperCase();
+  return checksum;
 }
 
 String campoJsonString(const String& json, const String& clave) {
@@ -123,7 +127,8 @@ String campoJsonNumero(const String& json, const String& clave) {
   if (dosPuntos < 0) return "";
 
   int inicio = dosPuntos + 1;
-  while (inicio < (int)json.length() && json[inicio] == ' ') inicio++;
+  while (inicio < (int)json.length() &&
+         (json[inicio] == ' ' || json[inicio] == '\t')) inicio++;
 
   int fin = inicio;
   while (fin < (int)json.length() &&
