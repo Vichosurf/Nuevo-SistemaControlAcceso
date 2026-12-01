@@ -601,7 +601,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun configurarListenersActivador() {
-        rgOperationMode.setOnCheckedChangeListener { _, _ -> enviarConfiguracionArduino() }
+        rgOperationMode.setOnCheckedChangeListener { _, checkedId ->
+            enviarConfiguracionArduino()
+            enviarModoSeleccionadoAWemos(checkedId)
+        }
         switchEmergency.setOnCheckedChangeListener { _, checked ->
             SecurityManager.logEvent("OPERATOR", "EMERGENCY_SWITCH", "Anulación solicitada = $checked", true)
             enviarConfiguracionArduino()
@@ -714,6 +717,26 @@ class MainActivity : AppCompatActivity() {
                 "Anulación manual de emergencia activa por switch de seguridad."
             } else {
                 "Sin objeto dentro del umbral de proximidad (distancia: $distancia cm). LDR: $luz ADC (solo monitoreo)."
+            }
+        }
+    }
+
+    private fun enviarModoSeleccionadoAWemos(checkedId: Int) {
+        val comando = when (checkedId) {
+            R.id.rbModeForcedOpen -> "abrir"
+            R.id.rbModeForcedClosed -> "cerrar"
+            else -> "auto"
+        }
+
+        wemos.enviarComando(etIpWemos.text.toString(), comando) { exito, mensaje ->
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    tvEstado.text = if (exito) {
+                        "Modo aplicado en WeMos: $mensaje"
+                    } else {
+                        "No se pudo aplicar el modo en WeMos: $mensaje"
+                    }
+                }
             }
         }
     }

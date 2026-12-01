@@ -163,6 +163,7 @@ class WemosController {
         val comando = when (accion.lowercase(Locale.ROOT)) {
             "abrir" -> "ABRIR"
             "cerrar" -> "CERRAR"
+            "auto", "automatico" -> "AUTO"
             "estado" -> {
                 consultarEstado(ipWemos) { ok, estado, mensaje ->
                     if (ok && estado != null) {
@@ -307,7 +308,12 @@ class WemosController {
             var conexion: HttpURLConnection? = null
             try {
                 val host = normalizarHost(ipWemos)
-                val ruta = if (comando == "ABRIR") "abrir" else "cerrar"
+                val ruta = when (comando) {
+                    "ABRIR" -> "abrir"
+                    "CERRAR" -> "cerrar"
+                    "AUTO" -> "auto"
+                    else -> error("Comando HTTP no soportado: $comando")
+                }
                 conexion = (URL("http://$host/$ruta").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 3000
