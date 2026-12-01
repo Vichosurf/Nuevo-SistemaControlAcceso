@@ -113,10 +113,6 @@ class MainActivity : AppCompatActivity() {
     private var umbralDistancia = 20
     private var umbralLuz = 400
 
-    // Control de Estado Anterior para Notificaciones
-    private var lastAlertState: Boolean? = null
-    private var lastEmergencyState: Boolean? = null
-
     // Handlers
     private val clockHandler = Handler(Looper.getMainLooper())
     private val clockRunnable = object : Runnable {
