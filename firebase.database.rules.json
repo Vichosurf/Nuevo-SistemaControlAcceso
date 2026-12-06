@@ -19,7 +19,7 @@
           ".validate": "newData.isNumber()"
         },
         "comando": {
-          ".validate": "newData.isString() && (newData.val() === 'ABRIR' || newData.val() === 'CERRAR')"
+          ".validate": "newData.isString() && (newData.val() === 'ABRIR' || newData.val() === 'CERRAR' || newData.val() === 'AUTO')"
         },
         "payload": {
           ".validate": "newData.isString()"
