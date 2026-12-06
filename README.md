@@ -5,7 +5,8 @@ Prototipo académico para supervisar y controlar una barrera de demostración me
 **Autor:** Vicente Vega Arroyo · **Asignatura:** Aplicaciones Móviles para IoT (TI3042) · **Institución:** INACAP Osorno  
 **Repositorio:** https://github.com/Vichosurf/Nuevo-SistemaControlAcceso.git
 
-> **Estado al 1 de diciembre de 2026.** Una revisión anterior del firmware fue compilada y cargada a la WeMos: el registro comunicó 307.472 bytes escritos al 100 % y “Hash of data verified”. El Monitor Serie quedó en blanco tras el reinicio. Después se incorporó en Git una nueva revisión con control automático por proximidad, ruta /auto, indicador de conexión y validación de latido Firebase. **Esta revisión más reciente aún debe compilarse y cargarse nuevamente en la placa**; el registro de carga anterior no corresponde a esta versión.
+> **Actualización al 6 de diciembre de 2026.** Se recibió un nuevo reporte de prueba física del usuario: el Monitor Serie muestra una lectura de distancia de referencia de 999 cm cuando no recibe eco y cambia (por ejemplo, a 20 cm) al acercar un objeto; al acercarlo, la barrera abre, se enciende el LED rojo y el servo se mueve a la posición de apertura. Al retirar el objeto, la barrera cierra y se enciende el LED verde. También se informa que la lectura de la LDR varía (por ejemplo, de 1024 a 400) al cambiar la iluminación o cubrir el sensor. Estas observaciones validan funcionalmente los sensores y la respuesta automática del montaje según el ensayo comunicado. **No se ha verificado con hash o registro de carga que el binario ejecutado corresponda exactamente al último commit de Main-2.** La carga anterior documentada (307.472 bytes y hash verificado) corresponde a una revisión previa.
+
 
 ## Arquitectura
 
@@ -33,7 +34,7 @@ La estructura de datos definida por el código utiliza:
 - /sensores: distancia, luminosidad, estado lógico y datos de conexión.
 - /acceso: estado de barrera, ángulo solicitado, motivo y secuencia confirmada.
 
-La integración está programada, pero su comunicación física extremo a extremo sigue pendiente de validación.
+La integración está programada. La comunicación física extremo a extremo con Firebase (lectura/escritura RTDB y confirmación de comandos desde Android y WeMos) continúa pendiente de validación.
 
 ## Lógica automática de la barrera
 
@@ -44,7 +45,7 @@ El firmware inicia en modo automático y usa el sensor ultrasónico HC-SR04 como
 - El control manual utiliza /abrir y /cerrar. La ruta /auto devuelve el firmware al modo automático.
 - La aplicación permite seleccionar automático, apertura manual o cierre manual y envía la orden al WeMos por HTTP local; si HTTP no responde, WemosController contempla Firebase RTDB como alternativa.
 
-El umbral de 20 cm y la espera de 3 segundos son parámetros iniciales de demostración. Deben calibrarse con el montaje real antes de extraer conclusiones sobre precisión o seguridad.
+El umbral de 20 cm y la espera de 3 segundos son parámetros iniciales de demostración. En la prueba informada se observó la apertura al acercar el objeto y el cierre al retirarlo; no se cronometró de forma independiente el retardo exacto de 3 segundos.
 
 ## Estado visual de conexión
 
@@ -65,15 +66,18 @@ El mensaje puede incluir motivo, distancia y valor ADC de luminosidad. El sondeo
 |---|---|
 | Compilación firmware | Correcta, según resultado informado de Arduino IDE. |
 | Carga de revisión anterior | Transferencia verificada: COM9, 4 MB detectados, 307.472 bytes, 100 %, hash verificado. No corresponde a la última revisión automática. |
-| Compilar y cargar revisión automática actual | Pendiente: compilar y transferir la versión con proximidad, modo /auto y latido NTP. |
-| Inicio de revisión actual | Pendiente: revisar mensajes serie después de la nueva carga. |
+| Compilar y cargar revisión automática actual | No verificado contra el commit exacto de Main-2; el usuario informa que tiene firmware ejecutándose y probó la lógica automática. |
+| Inicio / Monitor Serie | Validado por reporte del usuario: aparecen lecturas de distancia y LDR y se observa la respuesta de actuadores. |
+| HC-SR04 | Validado en prueba informada: 999 cm cuando no hay eco y cambio de lectura (ejemplo 20 cm) al acercar un objeto. |
+| LDR | Validado en prueba informada: la lectura cambia con la iluminación/cobertura (ejemplos comunicados: 1024 y 400). |
+| Modo automático, servo y LEDs | Validado funcionalmente en prueba informada: objeto cercano abre, LED rojo enciende; al retirar el objeto, barrera cierra y LED verde enciende. |
+| Ángulo de cierre del servo | Por cotejar: el firmware de Main-2 ordena 0° al cerrar y 90° al abrir; el reporte escrito del usuario menciona 90° al regresar. |
 | Wi-Fi AP/STA | Pendiente de respuesta de red reproducible. |
-| HTTP /estado, /abrir y /cerrar | Pendiente. |
-| HC-SR04, LDR, servo y LED físicos | Pendiente de pruebas y mediciones. |
-| Firebase RTDB extremo a extremo | Pendiente. |
+| HTTP /estado, /abrir y /cerrar | Pendiente de evidencia específica de endpoints. |
+| Firebase RTDB extremo a extremo | Pendiente de prueba desde Android/WeMos y publicación de reglas. |
 | Notificaciones Android | Código incorporado; prueba en dispositivo pendiente. |
 
-La carga verificada acredita escritura del programa en flash, no que el firmware haya iniciado ni que los componentes estén funcionando.
+Las pruebas de sensores y automatización se registran como realizadas según el reporte del usuario, no como una certificación independiente. La identidad exacta del firmware cargado frente al commit de Main-2, la validación de Firebase y la medición exacta del ángulo de cierre siguen pendientes.
 
 ## Preparación del firmware
 
@@ -101,7 +105,7 @@ Este proyecto se mantiene como prototipo académico. No se declara certificado n
 
 ## Documentación
 
-- docs/ESTADO_IMPLEMENTACION_2026-12-01.md: avance, registro de carga y matriz de pruebas.
+- docs/ESTADO_IMPLEMENTACION_2026-12-01.md: avance, registro de carga, pruebas físicas informadas el 6 de diciembre de 2026 y matriz de validación.
 - CONFIGURACION_FIREBASE.md e INTEGRACION_FIREBASE.md: configuración y flujo de Firebase.
 - docs/capturas/ y docs/evidencia/: capturas y evidencia del montaje.
 - El informe de factibilidad actualizado en Word se entrega como archivo independiente junto con esta actualización.
