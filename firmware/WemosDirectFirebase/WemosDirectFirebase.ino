@@ -572,12 +572,32 @@ void loop() {
 
   if (ahora - ultimoDiagnostico >= 1000) {
     ultimoDiagnostico = ahora;
-    Serial.print("[ESTADO] Distancia: ");
-    Serial.print(distanciaCm);
-    Serial.print(" cm | LDR: ");
+
+    Serial.print("[SENSORES] Distancia: ");
+    if (distanciaCm == 999) {
+      Serial.print("999 cm (SIN ECO / tiempo de espera agotado)");
+    } else {
+      Serial.print(distanciaCm);
+      Serial.print(" cm");
+    }
+
+    Serial.print(" | LDR: ");
     Serial.print(lecturaLuz);
+    Serial.print(" ADC");
+
     Serial.print(" | Barrera: ");
     Serial.print(estadoBarrera);
+
+    Serial.print(" | Servo solicitado: ");
+    Serial.print(estadoBarrera == "abierta" ? 90 : 0);
+    Serial.print(" grados");
+
+    Serial.print(" | LED rojo: ");
+    Serial.print(estadoBarrera == "abierta" ? "ENCENDIDO" : "APAGADO");
+
+    Serial.print(" | LED verde: ");
+    Serial.print(estadoBarrera == "cerrada" ? "ENCENDIDO" : "APAGADO");
+
     Serial.print(" | Modo: ");
     Serial.println(modoSistema);
   }
