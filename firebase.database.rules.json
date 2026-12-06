@@ -4,15 +4,15 @@
     ".write": false,
     "sensores": {
       ".read": "auth != null",
-      ".write": "auth != null && auth.token.email === 'wemos-device@example.com'"
+      ".write": "auth != null && auth.token.email === 'vichovega2017@gmail.com'"
     },
     "acceso": {
       ".read": "auth != null",
-      ".write": "auth != null && auth.token.email === 'wemos-device@example.com'"
+      ".write": "auth != null && auth.token.email === 'vichovega2017@gmail.com'"
     },
     "comandos": {
       "ultimo": {
-        ".read": "auth != null && auth.token.email === 'wemos-device@example.com'",
+        ".read": "auth != null && auth.token.email === 'vichovega2017@gmail.com'",
         ".write": "auth != null",
         ".validate": "newData.hasChildren(['seq', 'comando', 'payload', 'timestamp', 'checksum'])",
         "seq": {
