@@ -1,8 +1,8 @@
 # Estado de implementación y plan de validación
 
 **Proyecto:** Sistema de Control de Acceso OT/IoT  
-**Fecha de corte:** 1 de diciembre de 2026  
-**Rama revisada:** main
+**Actualización de pruebas:** 6 de diciembre de 2026  
+**Rama revisada:** Main-2
 
 ## 1. Avances identificados en el código
 
@@ -43,9 +43,25 @@ El firmware inicia en modo automático:
 
 La aplicación Android envía el modo seleccionado al controlador WeMos. El estado de conexión se presenta en verde cuando una consulta obtiene respuesta y en rojo como WEMOS DESCONECTADO cuando no hay respuesta de ninguno de los canales configurados.
 
-**Advertencia de validación:** la lógica se encuentra incorporada en código; su comportamiento físico con objeto cercano/alejado debe probarse y documentarse antes de marcarlo como aprobado.
+**Resultado actualizado:** el usuario informa que realizó una prueba física y observó que al acercar un objeto la distancia cambia en el Monitor Serie (ejemplo comunicado: 20 cm), la barrera abre, el LED rojo se enciende y el servo se desplaza a la posición de apertura. Al retirar el objeto, la barrera cierra y se enciende el LED verde. También informa que la lectura LDR cambia con la iluminación/cobertura (ejemplos: 1024 y 400). Por tanto, HC-SR04, LDR y respuesta automática se registran como validados funcionalmente según este reporte. No se dispone aquí de un registro medido del tiempo de cierre ni de una captura que permita verificar el ángulo físico exacto del servo.
 
-## 3. Registro comunicado de compilación y carga
+## 3. Registro de pruebas físicas informado el 6 de diciembre de 2026
+
+Los siguientes resultados fueron comunicados por el usuario después de probar el montaje con Arduino IDE y el Monitor Serie:
+
+| Elemento | Comportamiento observado / informado | Estado |
+|---|---|---|
+| HC-SR04 sin eco | El Monitor Serie muestra 999 cm cuando no se recibe eco del sensor. En el firmware, 999 es el valor de sustitución cuando pulseIn() agota el tiempo de espera. | Validado funcionalmente |
+| HC-SR04 con objeto cercano | Al acercar un objeto, la lectura cambia; el ejemplo informado fue 20 cm. | Validado funcionalmente |
+| Apertura automática | Al acercar el objeto, la barrera abre, se enciende el LED rojo y el servo se mueve a la posición de apertura (el firmware solicita 90°). | Validado funcionalmente |
+| Cierre automático | Al retirar el objeto, la barrera se cierra y se enciende el LED verde. | Validado funcionalmente |
+| LDR | Al cambiar la iluminación o cubrir el sensor, la lectura cambia; ejemplos comunicados: 1024 y 400. | Validado funcionalmente |
+
+**Precisión sobre el servo:** el código de Main-2 ordena 90° al abrir y 0° al cerrar. En la descripción del ensayo, el usuario escribió que al cerrar el servo “gira de vuelta a 90°”. Se registra como comprobado el movimiento de cierre de la barrera y el cambio al LED verde, pero el ángulo final debe cotejarse con la posición física y el código; no se afirma que el cierre sea a 90°.
+
+**Alcance de la evidencia:** estos resultados corresponden a la prueba física comunicada por el usuario, no a una medición independiente. No se informó el cronometraje del retardo exacto de 3 segundos. Tampoco se adjuntó un hash de compilación/carga que permita asegurar que el programa en la placa sea idéntico al commit actual de Main-2.
+
+## 4. Registro comunicado de compilación y carga
 
 | Elemento | Resultado informado |
 |---|---|
@@ -59,11 +75,11 @@ La aplicación Android envía el modo seleccionado al controlador WeMos. El esta
 | Finalización | Hard resetting via RTS pin... |
 | Resultado | Transferencia y verificación de escritura completadas |
 
-**Límite de la evidencia:** el registro corresponde a una revisión anterior del firmware. Acredita la transferencia de esa versión, pero no que la revisión actual con automatización por proximidad, /auto y marcas de tiempo NTP haya sido compilada o cargada.
+**Límite de la evidencia:** el registro de carga detallado corresponde a una revisión anterior del firmware. El nuevo reporte de funcionamiento acredita que un firmware con la lógica automática está ejecutándose en la placa, pero no aporta un hash de compilación/carga que lo vincule inequívocamente al último commit de Main-2.
 
-## 4. Diagnóstico pendiente del Monitor Serie
+## 5. Diagnóstico histórico del Monitor Serie
 
-Después de la carga, el Monitor Serie se abrió a 115200 baudios y se pulsó RESET, pero no se observaron mensajes. La causa no está determinada. Repetir la comprobación con el circuito aislado y revisar puerto, cable USB de datos, velocidad y reinicio:
+En una prueba anterior, después de la carga, el Monitor Serie se abrió a 115200 baudios y se pulsó RESET, pero no se observaron mensajes. Ese diagnóstico queda superado parcialmente por el nuevo reporte del 6 de diciembre de 2026, en el que el usuario sí observa las lecturas de distancia y LDR. Si vuelve a presentarse una pantalla en blanco, revisar puerto, cable USB de datos, velocidad y reinicio:
 
 1. Desconectar temporalmente servo y sensores, dejando solo la placa por USB.
 2. Confirmar COM9 y abrir Monitor Serie a 115200 baudios.
@@ -71,29 +87,29 @@ Después de la carga, el Monitor Serie se abrió a 115200 baudios y se pulsó RE
 4. Si sigue en blanco, probar 74880 baudios solo para revisar el mensaje de arranque de la ROM. Ese mensaje no demuestra que el sketch haya iniciado.
 5. Revisar cable USB de datos, puerto físico y selección de placa; volver a cargar y repetir.
 
-## 5. Matriz de pruebas
+## 6. Matriz de pruebas
 
 | ID | Prueba | Estado | Evidencia necesaria para cerrar |
 |---|---|---|---|
 | FW-01 | Compilación firmware | Correcta, informada | Salida de compilación sin errores. |
 | FW-02 | Carga de revisión anterior | Correcta, informada | Registro Hash of data verified; no corresponde a la última revisión. |
-| FW-03 | Compilar y cargar revisión actual | Pendiente | Cargar la versión de main con proximidad a 20 cm, cierre en 3 s, /auto y latido NTP. |
-| FW-04 | Inicio de revisión actual | Pendiente | Mensajes serie después de RESET y de cargar el código actualizado. |
+| FW-03 | Firmware automático actual en ejecución | Parcial: la prueba física informa la lógica automática activa; no se ha cotejado el binario con el commit exacto de Main-2. | Registrar versión/commit compilado y guardar salida de carga asociada a ese código. |
+| FW-04 | Inicio y Monitor Serie | Validado por reporte de usuario. | Conservar captura con las lecturas y mensajes de estado. |
 | NET-01 | Asociación AP y STA | Pendiente | IP AP, IP del router y mensajes de conexión. |
-| HTTP-01 | Consulta /estado | Pendiente | Respuesta HTTP 200 y JSON válido. |
-| ACT-01 | /abrir y /cerrar | Pendiente | Respuesta JSON, movimiento de servo y cambio de salidas LED. |
-| AUTO-01 | Objeto a 20 cm o menos | Código incorporado; prueba física pendiente | Registro de distancia, servo a 90°, LED rojo ON y verde OFF. |
-| AUTO-02 | Objeto se aleja a más de 20 cm | Código incorporado; prueba física pendiente | Tras 3 s sin detección, servo a 0°, LED verde ON y rojo OFF. |
+| ACT-01 | Actuación automática de servo y LEDs | Validado funcionalmente según reporte: apertura con LED rojo y cierre con LED verde. | Conservar evidencia; cotejar ángulo final del servo, ya que el firmware ordena 0° al cerrar. |
+| HTTP-01 | Consulta /estado y endpoints manuales | Pendiente | Registrar respuesta HTTP 200 y JSON de /estado, /abrir y /cerrar. |
+| AUTO-01 | Objeto cercano (umbral configurado: 20 cm) | Validado funcionalmente según prueba informada. | Captura/video con distancia, apertura, servo y LED rojo. |
+| AUTO-02 | Retiro del objeto y cierre | Validado funcionalmente según prueba informada; retardo exacto no cronometrado. | Medir los 3 s y documentar posición de cierre del servo (el código solicita 0°). |
 | AUTO-03 | Selector Auto/Manual en Android | Código incorporado; prueba en dispositivo pendiente | Verificar que AUTO/ABRIR/CERRAR cambia el modo físico del WeMos. |
 | NET-02 | Estado conexión en Android | Código incorporado; prueba de desconexión pendiente | Verde cuando recibe estado; rojo y texto DESCONECTADO si no responde HTTP ni RTDB. |
-| SEN-01 | HC-SR04 | Pendiente | Lecturas repetibles contra distancias de referencia. |
-| SEN-02 | LDR | Pendiente | Registro ADC en varias condiciones de iluminación. |
+| SEN-01 | HC-SR04 | Validado funcionalmente según reporte: 999 cm sin eco y valor variable (ejemplo 20 cm) con objeto cercano. | Tomar varias distancias de referencia para comprobar precisión. |
+| SEN-02 | LDR | Validado funcionalmente según reporte: lectura variable con luz/cobertura (ejemplos 1024 y 400). | Registrar varias condiciones y verificar el rango ADC esperado. |
 | FB-01 | Firebase RTDB | Pendiente | Telemetría y estado visibles en RTDB con confirmación de secuencia. |
 | AND-01 | Notificación roja/verde | Código incorporado; ejecución pendiente | Notificación recibida cuando cambia el estado informado por el WeMos. |
 | AND-02 | Permiso de notificaciones | Pendiente | Confirmar recepción con permiso concedido y comportamiento cuando se deniega. |
 | E2E-01 | Android–WeMos–Firebase | Pendiente | Registro continuo desde la acción en app hasta la respuesta física y la confirmación RTDB. |
 
-## 6. Seguridad y configuración local
+## 7. Seguridad y configuración local
 
 - Mantener secrets.h, firebase.properties y google-services.json fuera del repositorio.
 - No publicar contraseñas, claves de dispositivo ni datos de acceso.
