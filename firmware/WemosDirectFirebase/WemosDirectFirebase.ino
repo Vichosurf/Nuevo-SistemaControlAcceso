@@ -147,15 +147,59 @@ String campoJsonNumero(const String& json, const String& clave) {
 }
 
 long medirDistanciaCm() {
-  digitalWrite(PIN_TRIG, LOW);
-  delayMicroseconds(2);
-  digitalWrite(PIN_TRIG, HIGH);
-  delayMicroseconds(10);
-  digitalWrite(PIN_TRIG, LOW);
+  // El HC-SR04 puede perder alguna lectura aislada. Se realizan tres
+  // intentos y se utilizan solo los ecos validos para reducir falsos 999.
+  long lecturasValidas[3];
+  uint8_t cantidadValidas = 0;
 
-  unsigned long duracion = pulseIn(PIN_ECHO, HIGH, 25000);
-  if (duracion == 0) return 999;
-  return (long)(duracion * 0.034 / 2.0);
+  for (uint8_t intento = 0; intento < 3; intento++) {
+    digitalWrite(PIN_TRIG, LOW);
+    delayMicroseconds(3);
+    digitalWrite(PIN_TRIG, HIGH);
+    delayMicroseconds(10);
+    digitalWrite(PIN_TRIG, LOW);
+
+    // 30000 us cubren aproximadamente hasta 5 metros.
+    unsigned long duracion = pulseIn(PIN_ECHO, HIGH, 30000UL);
+
+    if (duracion > 0) {
+      long distancia = (long)(duracion * 0.0343 / 2.0);
+
+      // Rango util habitual del HC-SR04: aproximadamente 2 a 400 cm.
+      if (distancia >= 2 && distancia <= 400) {
+        lecturasValidas[cantidadValidas++] = distancia;
+      }
+    }
+
+    // Separacion entre disparos para evitar ecos residuales.
+    if (intento < 2) delay(30);
+  }
+
+  if (cantidadValidas == 0) return 999;
+  if (cantidadValidas == 1) return lecturasValidas[0];
+
+  if (cantidadValidas == 2) {
+    return (lecturasValidas[0] + lecturasValidas[1]) / 2;
+  }
+
+  // Mediana de tres lecturas: reduce valores aislados incorrectos.
+  if (lecturasValidas[0] > lecturasValidas[1]) {
+    long temporal = lecturasValidas[0];
+    lecturasValidas[0] = lecturasValidas[1];
+    lecturasValidas[1] = temporal;
+  }
+  if (lecturasValidas[1] > lecturasValidas[2]) {
+    long temporal = lecturasValidas[1];
+    lecturasValidas[1] = lecturasValidas[2];
+    lecturasValidas[2] = temporal;
+  }
+  if (lecturasValidas[0] > lecturasValidas[1]) {
+    long temporal = lecturasValidas[0];
+    lecturasValidas[0] = lecturasValidas[1];
+    lecturasValidas[1] = temporal;
+  }
+
+  return lecturasValidas[1];
 }
 
 void actualizarSensores() {
