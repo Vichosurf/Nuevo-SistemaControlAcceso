@@ -79,6 +79,14 @@ El mensaje puede incluir motivo, distancia y valor ADC de luminosidad. El sondeo
 
 Las pruebas de sensores y automatización se registran como realizadas según el reporte del usuario, no como una certificación independiente. La identidad exacta del firmware cargado frente al commit de Main-2, la validación de Firebase y la medición exacta del ángulo de cierre siguen pendientes.
 
+### Diagnóstico reciente de sensores (captura del Monitor Serie)
+
+En la captura compartida posteriormente se observa el formato antiguo `[ESTADO]`, con distancia `999 cm`, LDR `1024` y modo `manual_abierta`. Ese formato no coincide con el diagnóstico `[SENSORES]` de la revisión actual del firmware; por tanto, la captura no demuestra que el último commit se haya cargado en la placa. En ella, además, el control está en modo manual, por lo que no sirve para comprobar la reacción automática hasta seleccionar `AUTO`.
+
+La revisión actual incorpora diagnóstico adicional sin cambiar pines ni lógica de barrera: imprime los tres tiempos ECHO en microsegundos y cuántos ecos fueron válidos. Si los tres tiempos aparecen como `0`, el ESP8266 no está recibiendo pulsos ECHO válidos en D2. También imprime A0 y advierte cuando la lectura está en el extremo alto (1023 o más). Una lectura alta por sí sola no demuestra que la LDR esté averiada; se debe comprobar el divisor y la tensión de A0.
+
+La actualización de código no sustituye la verificación del cableado ni prueba físicamente el montaje. En el HC-SR04, comprobar que ECHO no aplique 5 V directamente a D2: el ESP8266 utiliza lógica de 3,3 V.
+
 ## Preparación del firmware
 
 Archivo principal: firmware/WemosDirectFirebase/WemosDirectFirebase.ino  
