@@ -5,7 +5,7 @@ Prototipo académico para supervisar y controlar una barrera de demostración me
 **Autor:** Vicente Vega Arroyo · **Asignatura:** Aplicaciones Móviles para IoT (TI3042) · **Institución:** INACAP Osorno  
 **Repositorio:** https://github.com/Vichosurf/Nuevo-SistemaControlAcceso.git
 
-> **Actualización al 6 de diciembre de 2026.** Se recibió un nuevo reporte de prueba física del usuario: el Monitor Serie muestra una lectura de distancia de referencia de 999 cm cuando no recibe eco y cambia (por ejemplo, a 20 cm) al acercar un objeto; al acercarlo, la barrera abre, se enciende el LED rojo y el servo se mueve a la posición de apertura. Al retirar el objeto, la barrera cierra y se enciende el LED verde. También se informa que la lectura de la LDR varía (por ejemplo, de 1024 a 400) al cambiar la iluminación o cubrir el sensor. Estas observaciones validan funcionalmente los sensores y la respuesta automática del montaje según el ensayo comunicado. **No se ha verificado con hash o registro de carga que el binario ejecutado corresponda exactamente al último commit de Main-2.** La carga anterior documentada (307.472 bytes y hash verificado) corresponde a una revisión previa.
+> **Actualización al 9 de diciembre de 2026.** Se recibió un nuevo reporte de prueba física del usuario: el Monitor Serie muestra una lectura de distancia de referencia de 999 cm cuando no recibe eco y cambia (por ejemplo, a 20 cm) al acercar un objeto; al acercarlo, la barrera abre, se enciende el LED rojo y el servo se mueve a la posición de apertura. Al retirar el objeto, la barrera cierra y se enciende el LED verde. También se informa que la lectura de la LDR varía (por ejemplo, de 1024 a 400) al cambiar la iluminación o cubrir el sensor. Estas observaciones validan funcionalmente los sensores y la respuesta automática del montaje según el ensayo comunicado. **No se ha verificado con hash o registro de carga que el binario ejecutado corresponda exactamente al último commit de Main-2.** La carga anterior documentada (307.472 bytes y hash verificado) corresponde a una revisión previa. En capturas posteriores del 9 de diciembre, el Monitor Serie muestra 220 cm y 256 cm con `ecos validos: 3/3`, lo que confirma recepción de ecos en esa prueba, pero no acredita una prueba a 20 cm o menos. La LDR aparece en 1024 ADC (extremo alto). La versión vigente del software se ajusta para usar LED verde al abrir y LED rojo al cerrar; esta nueva asignación aún requiere verificación física después de cargar el commit actualizado.
 
 
 ## Arquitectura
@@ -39,8 +39,8 @@ La integración está programada. La comunicación física extremo a extremo con
 ## Lógica automática de la barrera
 
 El firmware inicia en modo automático y usa el sensor ultrasónico HC-SR04 como condición de proximidad:
-- Si detecta un objeto a **20 cm o menos**, abre la barrera de demostración: servo a 90°, LED rojo encendido y verde apagado.
-- Cuando deja de detectar un objeto dentro del umbral, mantiene la barrera abierta durante **3 segundos** y luego la cierra: servo a 0°, LED verde encendido y rojo apagado.
+- Si detecta un objeto a **20 cm o menos**, abre la barrera de demostración: servo a 90°, LED verde encendido y rojo apagado.
+- Cuando deja de detectar un objeto dentro del umbral, mantiene la barrera abierta durante **3 segundos** y luego la cierra: servo a 0°, LED rojo encendido y verde apagado.
 - La LDR se conserva para monitoreo ambiental y telemetría; no dispara la apertura automática. El umbral de 20 cm y el retardo de cierre de 3 segundos son valores iniciales y deben calibrarse con el montaje real.
 - El control manual utiliza /abrir y /cerrar. La ruta /auto devuelve el firmware al modo automático.
 - La aplicación permite seleccionar automático, apertura manual o cierre manual y envía la orden al WeMos por HTTP local; si HTTP no responde, WemosController contempla Firebase RTDB como alternativa.
@@ -55,8 +55,8 @@ MainActivity consulta el estado del WeMos aproximadamente cada segundo mientras 
 
 MainActivity.kt consulta el estado del WeMos aproximadamente cada segundo mientras la pantalla principal está activa. La primera lectura establece una referencia y las lecturas posteriores generan una notificación cuando cambia el estado:
 
-- Barrera abierta: “LED ROJO: BARRERA ABIERTA”, prioridad alta.
-- Barrera cerrada: “LED VERDE: BARRERA CERRADA”, prioridad predeterminada.
+- Barrera abierta: “LED VERDE: BARRERA ABIERTA”, prioridad alta.
+- Barrera cerrada: “LED ROJO: BARRERA CERRADA”, prioridad predeterminada.
 
 El mensaje puede incluir motivo, distancia y valor ADC de luminosidad. El sondeo se detiene cuando la actividad pasa a pausa; esta función no implementa notificaciones push en segundo plano con Firebase Cloud Messaging. El color se deduce del estado lógico informado por el WeMos, no de una medición eléctrica del LED físico. La recepción en un teléfono debe probarse con el permiso POST_NOTIFICATIONS concedido cuando corresponda. El estado verde/rojo de conexión y las notificaciones ya están incorporados en el código, pero no se consideran validados en todos los escenarios hasta realizar ensayos repetibles con el teléfono y el hardware. Para el respaldo Firebase, Android valida que el latido del WeMos (actualizadoEn) sea reciente, dentro de 15 segundos; el firmware requiere sincronizar la hora por NTP para que ese indicador remoto sea confiable.
 
@@ -70,8 +70,8 @@ El mensaje puede incluir motivo, distancia y valor ADC de luminosidad. El sondeo
 | Inicio / Monitor Serie | Validado por reporte del usuario: aparecen lecturas de distancia y LDR y se observa la respuesta de actuadores. |
 | HC-SR04 | Validado en prueba informada: 999 cm cuando no hay eco y cambio de lectura (ejemplo 20 cm) al acercar un objeto. |
 | LDR | Validado en prueba informada: la lectura cambia con la iluminación/cobertura (ejemplos comunicados: 1024 y 400). |
-| Modo automático, servo y LEDs | Validado funcionalmente en prueba informada: objeto cercano abre, LED rojo enciende; al retirar el objeto, barrera cierra y LED verde enciende. |
-| Ángulo de cierre del servo | Por cotejar: el firmware de Main-2 ordena 0° al cerrar y 90° al abrir; el reporte escrito del usuario menciona 90° al regresar. |
+| Modo automático, servo y LEDs | La lógica vigente en código queda configurada para abrir a 90° con LED verde y cerrar a 0° con LED rojo. Falta probar físicamente esta asignación después de cargar el commit actualizado. |
+| Ángulo de cierre del servo | Se conserva 0° al cerrar y 90° al abrir: son dos posiciones distintas necesarias para producir el movimiento. |
 | Wi-Fi AP/STA | Pendiente de respuesta de red reproducible. |
 | HTTP /estado, /abrir y /cerrar | Pendiente de evidencia específica de endpoints. |
 | Firebase RTDB extremo a extremo | Pendiente de prueba desde Android/WeMos y publicación de reglas. |
@@ -86,6 +86,19 @@ En la captura compartida posteriormente se observa el formato antiguo `[ESTADO]`
 La revisión actual incorpora diagnóstico adicional sin cambiar pines ni lógica de barrera: imprime los tres tiempos ECHO en microsegundos y cuántos ecos fueron válidos. Si los tres tiempos aparecen como `0`, el ESP8266 no está recibiendo pulsos ECHO válidos en D2. También imprime A0 y advierte cuando la lectura está en el extremo alto (1023 o más). Una lectura alta por sí sola no demuestra que la LDR esté averiada; se debe comprobar el divisor y la tensión de A0.
 
 La actualización de código no sustituye la verificación del cableado ni prueba físicamente el montaje. En el HC-SR04, comprobar que ECHO no aplique 5 V directamente a D2: el ESP8266 utiliza lógica de 3,3 V.
+
+### Evidencia del 9 de diciembre y comportamiento vigente
+
+Las capturas más recientes del Monitor Serie muestran distancias de 220 cm y 256 cm y tres ecos válidos por medición (3/3). Esto indica que el HC-SR04 sí recibió respuestas en esa prueba y que el valor 999 no aparece en esas lecturas. No se muestra una medición de 20 cm o menos, por lo que la apertura automática a ese umbral todavía debe comprobarse con el montaje.
+
+La misma captura muestra LDR = 1024 ADC, en el extremo alto. La LDR no participa en la lógica de apertura; su lectura solo se informa como telemetría. El valor elevado queda como observación pendiente de revisar en el divisor de la LDR y en la entrada A0.
+
+**Comportamiento implementado en el último cambio de Main-2:**
+- Objeto detectado a 20 cm o menos: barrera abierta, servo solicitado a 90°, LED verde encendido y LED rojo apagado.
+- Objeto fuera del umbral: se espera 3 segundos desde la última detección cercana y luego se cierra, servo solicitado a 0°, LED rojo encendido y LED verde apagado.
+- La aplicación Android refleja la misma asignación en los indicadores y las notificaciones.
+
+La captura de hardware no muestra el ciclo completo de apertura y cierre con ambas señales. Por ello, este comportamiento describe lo configurado en el código y no una validación física del último commit. La posición cerrada es 0°; utilizar 90° tanto para abrir como para cerrar no produciría un cambio de posición del servo.
 
 ## Preparación del firmware
 
