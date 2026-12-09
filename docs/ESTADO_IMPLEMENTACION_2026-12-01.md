@@ -25,7 +25,7 @@ Se corrigió la construcción del checksum para ESP8266: String::toUpperCase() m
 - MainActivity.kt consulta el estado mientras la actividad está reanudada. Si el WeMos responde, muestra estado conectado en verde; si HTTP y RTDB no responden, muestra DESCONECTADO en rojo.
 - El selector de operación envía al WeMos los modos AUTO, ABRIR y CERRAR por HTTP o Firebase, según la disponibilidad.
 - Se incorporó detección de cambios abierto/cerrado y notificación mediante NotificationHelper.
-- Abierta: LED ROJO: BARRERA ABIERTA. Cerrada: LED VERDE: BARRERA CERRADA.
+- Abierta: LED VERDE: BARRERA ABIERTA. Cerrada: LED ROJO: BARRERA CERRADA.
 - POST_NOTIFICATIONS está declarado en el manifiesto y el helper evita enviar la notificación cuando falta el permiso requerido.
 
 La lógica de notificaciones no sondea cuando la actividad pasa a pausa y no sustituye una solución push en segundo plano. La app infiere rojo/verde del estado lógico recibido; no mide el estado eléctrico del LED.
@@ -34,8 +34,8 @@ La lógica de notificaciones no sondea cuando la actividad pasa a pausa y no sus
 
 El firmware inicia en modo automático:
 - Abre si la distancia HC-SR04 es válida y menor o igual a 20 cm.
-- Al abrir, solicita 90° al servo, enciende LED rojo y apaga LED verde.
-- Si no hay detección dentro del umbral, espera 3 segundos y cierra; solicita 0°, enciende LED verde y apaga LED rojo.
+- Al abrir, solicita 90° al servo, enciende LED verde y apaga LED rojo.
+- Si no hay detección dentro del umbral, espera 3 segundos y cierra; solicita 0°, enciende LED rojo y apaga LED verde.
 - La LDR se publica como lectura ambiental, pero no participa en la decisión de apertura automática.
 - /abrir y /cerrar establecen control manual; /auto devuelve al modo automático.
 - Los comandos Firebase compatibles son ABRIR, CERRAR y AUTO.
@@ -43,7 +43,7 @@ El firmware inicia en modo automático:
 
 La aplicación Android envía el modo seleccionado al controlador WeMos. El estado de conexión se presenta en verde cuando una consulta obtiene respuesta y en rojo como WEMOS DESCONECTADO cuando no hay respuesta de ninguno de los canales configurados.
 
-**Resultado actualizado:** el usuario informa que realizó una prueba física y observó que al acercar un objeto la distancia cambia en el Monitor Serie (ejemplo comunicado: 20 cm), la barrera abre, el LED rojo se enciende y el servo se desplaza a la posición de apertura. Al retirar el objeto, la barrera cierra y se enciende el LED verde. También informa que la lectura LDR cambia con la iluminación/cobertura (ejemplos: 1024 y 400). Por tanto, HC-SR04, LDR y respuesta automática se registran como validados funcionalmente según este reporte. No se dispone aquí de un registro medido del tiempo de cierre ni de una captura que permita verificar el ángulo físico exacto del servo.
+**Resultado comunicado el 6 de diciembre (versión anterior del mapeo de LEDs):** el usuario informó que realizó una prueba física y observó que al acercar un objeto la distancia cambia en el Monitor Serie (ejemplo comunicado: 20 cm), la barrera abre, el LED rojo se enciende y el servo se desplaza a la posición de apertura. Al retirar el objeto, la barrera cierra y se enciende el LED verde. También informa que la lectura LDR cambia con la iluminación/cobertura (ejemplos: 1024 y 400). Por tanto, HC-SR04, LDR y respuesta automática se registran como validados funcionalmente según este reporte. No se dispone aquí de un registro medido del tiempo de cierre ni de una captura que permita verificar el ángulo físico exacto del servo.
 
 ## 3. Registro de pruebas físicas informado el 6 de diciembre de 2026
 
@@ -53,8 +53,8 @@ Los siguientes resultados fueron comunicados por el usuario después de probar e
 |---|---|---|
 | HC-SR04 sin eco | El Monitor Serie muestra 999 cm cuando no se recibe eco del sensor. En el firmware, 999 es el valor de sustitución cuando pulseIn() agota el tiempo de espera. | Validado funcionalmente |
 | HC-SR04 con objeto cercano | Al acercar un objeto, la lectura cambia; el ejemplo informado fue 20 cm. | Validado funcionalmente |
-| Apertura automática | Al acercar el objeto, la barrera abre, se enciende el LED rojo y el servo se mueve a la posición de apertura (el firmware solicita 90°). | Validado funcionalmente |
-| Cierre automático | Al retirar el objeto, la barrera se cierra y se enciende el LED verde. | Validado funcionalmente |
+| Apertura automática (prueba del 6 dic, mapeo anterior) | En la versión probada entonces, al acercar el objeto se encendió el LED rojo y el firmware solicitó 90°. | Registro histórico; no valida el mapeo de LEDs actualizado el 9 dic |
+| Cierre automático (prueba del 6 dic, mapeo anterior) | En la versión probada entonces, al retirar el objeto la barrera se cerró y se encendió el LED verde. | Registro histórico; no valida el mapeo de LEDs actualizado el 9 dic |
 | LDR | Al cambiar la iluminación o cubrir el sensor, la lectura cambia; ejemplos comunicados: 1024 y 400. | Validado funcionalmente |
 
 **Precisión sobre el servo:** el código de Main-2 ordena 90° al abrir y 0° al cerrar. En la descripción del ensayo, el usuario escribió que al cerrar el servo “gira de vuelta a 90°”. Se registra como comprobado el movimiento de cierre de la barrera y el cambio al LED verde, pero el ángulo final debe cotejarse con la posición física y el código; no se afirma que el cierre sea a 90°.
@@ -96,9 +96,9 @@ En una prueba anterior, después de la carga, el Monitor Serie se abrió a 11520
 | FW-03 | Firmware automático actual en ejecución | Parcial: la prueba física informa la lógica automática activa; no se ha cotejado el binario con el commit exacto de Main-2. | Registrar versión/commit compilado y guardar salida de carga asociada a ese código. |
 | FW-04 | Inicio y Monitor Serie | Validado por reporte de usuario. | Conservar captura con las lecturas y mensajes de estado. |
 | NET-01 | Asociación AP y STA | Pendiente | IP AP, IP del router y mensajes de conexión. |
-| ACT-01 | Actuación automática de servo y LEDs | Validado funcionalmente según reporte: apertura con LED rojo y cierre con LED verde. | Conservar evidencia; cotejar ángulo final del servo, ya que el firmware ordena 0° al cerrar. |
+| ACT-01 | Actuación automática de servo y LEDs | Lógica del código actualizada: apertura 90° con LED verde; cierre 0° con LED rojo. | Pendiente validar físicamente después de cargar el commit del 9 dic. |
 | HTTP-01 | Consulta /estado y endpoints manuales | Pendiente | Registrar respuesta HTTP 200 y JSON de /estado, /abrir y /cerrar. |
-| AUTO-01 | Objeto cercano (umbral configurado: 20 cm) | Validado funcionalmente según prueba informada. | Captura/video con distancia, apertura, servo y LED rojo. |
+| AUTO-01 | Objeto cercano (umbral configurado: 20 cm) | El sensor ya muestra ecos válidos a distancias largas; apertura a ≤20 cm no aparece en la evidencia del 9 dic. | Probar con objeto a 20 cm o menos y registrar servo 90° y LED verde. |
 | AUTO-02 | Retiro del objeto y cierre | Validado funcionalmente según prueba informada; retardo exacto no cronometrado. | Medir los 3 s y documentar posición de cierre del servo (el código solicita 0°). |
 | AUTO-03 | Selector Auto/Manual en Android | Código incorporado; prueba en dispositivo pendiente | Verificar que AUTO/ABRIR/CERRAR cambia el modo físico del WeMos. |
 | NET-02 | Estado conexión en Android | Código incorporado; prueba de desconexión pendiente | Verde cuando recibe estado; rojo y texto DESCONECTADO si no responde HTTP ni RTDB. |
