@@ -194,15 +194,15 @@ class MainActivity : AppCompatActivity() {
                             // La primera lectura establece la referencia inicial; solo se auditan cambios reales.
                             if (ultimoEstadoFisico != null && ultimoEstadoFisico != estado.abierta) {
                                 val tituloNotificacion = if (estado.abierta) {
-                                    "LED ROJO: BARRERA ABIERTA"
+                                    "LED VERDE: BARRERA ABIERTA"
                                 } else {
-                                    "LED VERDE: BARRERA CERRADA"
+                                    "LED ROJO: BARRERA CERRADA"
                                 }
                                 val mensajeNotificacion = buildString {
                                     append(if (estado.abierta) {
-                                        "El WeMos informó que la barrera está abierta (servomotor solicitado a 90°)."
+                                        "El WeMos informó que la barrera está abierta (servo a 90°, LED verde encendido y rojo apagado)."
                                     } else {
-                                        "El WeMos informó que la barrera está cerrada (servomotor solicitado a 0°)."
+                                        "El WeMos informó que la barrera está cerrada (servo a 0°, LED rojo encendido y verde apagado)."
                                     })
                                     append(" Motivo: ${estado.motivo}.")
                                     if (estado.distancia >= 0) append(" Distancia: ${estado.distancia} cm.")
@@ -678,16 +678,16 @@ class MainActivity : AppCompatActivity() {
             cardStatus.setCardBackgroundColor(ContextCompat.getColor(this, R.color.state_alert_bg))
             cardStatus.strokeColor = ContextCompat.getColor(this, R.color.state_alert_stroke)
 
-            // LED Rojo ON, Verde OFF
-            ViewCompat.setBackgroundTintList(ledRed, ColorStateList.valueOf(ContextCompat.getColor(this, R.color.led_red_on)))
-            tvLedRedLabel.text = "LED Rojo (ON)"
-            tvLedRedLabel.setTextColor(headerColor)
-            tvLedRedLabel.setTypeface(null, Typeface.BOLD)
+            // Barrera abierta: LED Verde ON, Rojo OFF
+            ViewCompat.setBackgroundTintList(ledGreen, ColorStateList.valueOf(ContextCompat.getColor(this, R.color.led_green_on)))
+            tvLedGreenLabel.text = "LED Verde (ON)"
+            tvLedGreenLabel.setTextColor(headerColor)
+            tvLedGreenLabel.setTypeface(null, Typeface.BOLD)
 
-            ViewCompat.setBackgroundTintList(ledGreen, ColorStateList.valueOf(ContextCompat.getColor(this, R.color.led_green_off)))
-            tvLedGreenLabel.text = "LED Verde (OFF)"
-            tvLedGreenLabel.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
-            tvLedGreenLabel.setTypeface(null, Typeface.NORMAL)
+            ViewCompat.setBackgroundTintList(ledRed, ColorStateList.valueOf(ContextCompat.getColor(this, R.color.led_red_off)))
+            tvLedRedLabel.text = "LED Rojo (OFF)"
+            tvLedRedLabel.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
+            tvLedRedLabel.setTypeface(null, Typeface.NORMAL)
 
             tvLogicDescription.text = "¡ALERTA! Proximidad detectada a $distancia cm; umbral $umbralDistancia cm."
         } else {
@@ -702,16 +702,16 @@ class MainActivity : AppCompatActivity() {
             cardStatus.setCardBackgroundColor(ContextCompat.getColor(this, R.color.state_normal_bg))
             cardStatus.strokeColor = ContextCompat.getColor(this, R.color.state_normal_stroke)
 
-            // LED Verde ON, Rojo OFF
-            ViewCompat.setBackgroundTintList(ledGreen, ColorStateList.valueOf(ContextCompat.getColor(this, R.color.led_green_on)))
-            tvLedGreenLabel.text = "LED Verde (ON)"
-            tvLedGreenLabel.setTextColor(headerColor)
-            tvLedGreenLabel.setTypeface(null, Typeface.BOLD)
+            // Barrera cerrada: LED Rojo ON, Verde OFF
+            ViewCompat.setBackgroundTintList(ledRed, ColorStateList.valueOf(ContextCompat.getColor(this, R.color.led_red_on)))
+            tvLedRedLabel.text = "LED Rojo (ON)"
+            tvLedRedLabel.setTextColor(headerColor)
+            tvLedRedLabel.setTypeface(null, Typeface.BOLD)
 
-            ViewCompat.setBackgroundTintList(ledRed, ColorStateList.valueOf(ContextCompat.getColor(this, R.color.led_red_off)))
-            tvLedRedLabel.text = "LED Rojo (OFF)"
-            tvLedRedLabel.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
-            tvLedRedLabel.setTypeface(null, Typeface.NORMAL)
+            ViewCompat.setBackgroundTintList(ledGreen, ColorStateList.valueOf(ContextCompat.getColor(this, R.color.led_green_off)))
+            tvLedGreenLabel.text = "LED Verde (OFF)"
+            tvLedGreenLabel.setTextColor(ContextCompat.getColor(this, R.color.text_muted))
+            tvLedGreenLabel.setTypeface(null, Typeface.NORMAL)
 
             tvLogicDescription.text = if (isEmergency) {
                 "Anulación manual de emergencia activa por switch de seguridad."
