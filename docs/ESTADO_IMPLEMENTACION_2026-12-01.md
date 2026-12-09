@@ -141,3 +141,45 @@ Interpretación de la nueva salida:
 **Precaución eléctrica:** ECHO del HC-SR04 puede entregar 5 V y los GPIO del ESP8266 son de lógica 3,3 V. Antes de mantener la conexión a D2, verificar que la señal ECHO esté adaptada al nivel admitido por la placa. No se afirma que la fotografía permita identificar el valor de las resistencias ni confirmar esa adaptación.
 
 **Estado de la incidencia:** lectura 999 persistente y lectura LDR en el extremo alto siguen pendientes de resolución física. La modificación de software agrega información para aislar la causa; no equivale a una reparación ni a una prueba de funcionamiento. La carga del commit actualizado y la comprobación posterior en Monitor Serie deben registrarse como evidencia separada.
+
+
+## 9. Revisión de capturas del 9 de diciembre de 2026 y comportamiento vigente
+
+### Evidencia observada
+
+Las capturas aportadas el 9 de diciembre muestran en el Monitor Serie:
+- Distancia de 220 cm en una lectura y 256 cm en lecturas posteriores.
+- Duraciones ECHO distintas de cero (por ejemplo, alrededor de 12.8–15.0 ms).
+- Tres ecos válidos de tres intentos (3/3).
+- Lectura LDR de 1024 ADC, acompañada por la advertencia de lectura en el extremo alto.
+
+**Conclusión basada en estas capturas:** el HC-SR04 sí está recibiendo ecos en esas mediciones; no aparece 999 en las líneas mostradas. No obstante, 220–256 cm está por encima del umbral de 20 cm y las capturas no muestran que se haya probado una aproximación a 20 cm o menos. Tampoco muestran por sí solas el ciclo físico completo del servo.
+
+La LDR permanece en 1024 ADC en las capturas. La LDR no interviene en la decisión de apertura y su lectura solo se publica como telemetría. El valor queda pendiente de revisión del divisor resistivo y de la tensión presente en A0; no se considera corregido por esta actualización.
+
+La fotografía del material opcional muestra un LCD de caracteres. No se incorpora al proyecto porque no es necesario para el comportamiento solicitado de proximidad, servo y LEDs y no existe una conexión definida en el firmware para ese módulo.
+
+### Comportamiento vigente configurado en el código
+
+La actualización solicitada cambia la asignación de LEDs para que coincida con el comportamiento especificado:
+- **Apertura:** distancia válida menor o igual a 20 cm; servo solicitado a 90°; LED verde encendido; LED rojo apagado.
+- **Cierre:** cuando el objeto deja de estar dentro del umbral durante 3 segundos; servo solicitado a 0°; LED rojo encendido; LED verde apagado.
+- La misma asignación se aplica a comandos manuales de apertura/cierre.
+- MainActivity muestra y notifica los mismos colores que el firmware.
+- Se mantiene el HC-SR04 en D1/D2, LDR en A0, servo en D5, LED verde en D6 y LED rojo en D7.
+
+**Aclaración sobre el ángulo:** el servo debe recibir posiciones distintas para abrir y cerrar. Se mantiene 90° para abrir y 0° para cerrar, tal como ya estaba implementado. Si se enviara 90° en ambos estados, no habría giro de regreso.
+
+### Estado de validación posterior al cambio
+
+| Prueba | Evidencia disponible | Estado |
+|---|---|---|
+| Recepción de eco HC-SR04 | 220 cm y 256 cm; 3/3 ecos válidos. | Confirmado en las capturas aportadas. |
+| Apertura a 20 cm o menos | No aparece una lectura ≤20 cm en las capturas del 9 de diciembre. | Pendiente de prueba física. |
+| Servo a 90° al abrir y 0° al cerrar | El firmware y la app reflejan esas posiciones. | Configurado en código; pendiente de verificar físicamente con este commit. |
+| LED verde al abrir y rojo al cerrar | Firmware, diagnóstico y UI Android actualizados a esta asignación. | Configurado en código; pendiente de verificar físicamente con este commit. |
+| LDR | Permanece en 1024 ADC en la captura reciente. | Lectura en extremo alto; pendiente de revisión eléctrica. |
+| LCD opcional | Se observa en una fotografía, pero no es necesario para el alcance funcional solicitado. | No incorporado. |
+
+Las capturas prueban que el sensor recibe ecos y que el diagnóstico nuevo está ejecutándose. No prueban todavía la apertura a ≤20 cm ni la nueva asignación física de LEDs y servo. Se requiere cargar el último firmware y realizar la prueba cercana/alejada para cerrar la validación.
+
