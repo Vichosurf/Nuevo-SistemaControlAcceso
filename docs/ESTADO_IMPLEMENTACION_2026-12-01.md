@@ -117,3 +117,27 @@ En una prueba anterior, después de la carga, el Monitor Serie se abrió a 11520
 - No utilizar setInsecure() en producción; habilitar validación del certificado TLS.
 - No considerar el checksum truncado como autenticación ni como protección completa contra repetición.
 - Mantener el prototipo fuera de sistemas de acceso reales o críticos hasta completar evaluación de riesgos, protecciones eléctricas y pruebas funcionales.
+
+
+## 8. Diagnóstico adicional por captura del Monitor Serie
+
+En una captura posterior del Monitor Serie se observan repetidamente `Distancia: 999 cm`, `LDR: 1024`, `Barrera: abierta` y `Modo: manual_abierta`. La captura utiliza el prefijo `[ESTADO]`, mientras que la revisión actual del firmware en Main-2 informa con el prefijo `[SENSORES]` e incorpora datos de diagnóstico. Por ello, la evidencia visual no permite confirmar que esa placa tuviera cargada la última versión del repositorio.
+
+El estado `manual_abierta` significa que el control manual estaba activo en esa captura. Para comprobar la lógica automática se debe seleccionar AUTO en la aplicación o solicitar la ruta HTTP `/auto`; este paso no corrige ni explica por sí mismo la lectura 999.
+
+### Diagnóstico agregado al firmware en Main-2
+
+Sin cambiar los pines, las conexiones definidas ni la lógica de apertura/cierre, se agregó:
+- Registro de la duración de los tres intentos ECHO en microsegundos.
+- Conteo de ecos válidos de 0 a 3 por ciclo de medición.
+- Mensaje de diagnóstico cuando no se recibe ningún eco válido en D2.
+- Advertencia serial cuando la lectura A0 de la LDR se encuentra en el extremo alto (1023 o más).
+
+Interpretación de la nueva salida:
+- `ECHO us: 0 / 0 / 0` y `ecos validos: 0/3`: el microcontrolador no detectó pulsos ECHO válidos. La causa puede estar en alimentación, GND común, cableado TRIG/ECHO, sensor, rango/posición del objeto o nivel lógico.
+- Tiempos ECHO distintos de cero pero `ecos validos: 0/3`: el pulso recibido no se convirtió en una distancia dentro del rango configurado (2–400 cm).
+- A0 en 1023 o más: la entrada está en el extremo alto de lectura; revisar el divisor resistivo de la LDR y la tensión que llega a A0. No se debe cambiar el valor por software para ocultar una posible saturación.
+
+**Precaución eléctrica:** ECHO del HC-SR04 puede entregar 5 V y los GPIO del ESP8266 son de lógica 3,3 V. Antes de mantener la conexión a D2, verificar que la señal ECHO esté adaptada al nivel admitido por la placa. No se afirma que la fotografía permita identificar el valor de las resistencias ni confirmar esa adaptación.
+
+**Estado de la incidencia:** lectura 999 persistente y lectura LDR en el extremo alto siguen pendientes de resolución física. La modificación de software agrega información para aislar la causa; no equivale a una reparación ni a una prueba de funcionamiento. La carga del commit actualizado y la comprobación posterior en Monitor Serie deben registrarse como evidencia separada.
