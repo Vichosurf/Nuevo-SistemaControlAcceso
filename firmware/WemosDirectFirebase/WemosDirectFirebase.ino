@@ -48,6 +48,9 @@ String motivoEstado = "inicio";
 bool modoManual = false;
 long distanciaCm = 999;
 int lecturaLuz = 0;
+// Diagnostico del HC-SR04: duracion de cada pulso ECHO (0 = sin eco recibido).
+unsigned long duracionesEcoUs[3] = {0, 0, 0};
+uint8_t ecosValidosUltimaMedicion = 0;
 unsigned long ultimaDeteccion = 0;
 unsigned long ultimoDiagnostico = 0;
 
@@ -151,6 +154,7 @@ long medirDistanciaCm() {
   // intentos y se utilizan solo los ecos validos para reducir falsos 999.
   long lecturasValidas[3];
   uint8_t cantidadValidas = 0;
+  ecosValidosUltimaMedicion = 0;
 
   for (uint8_t intento = 0; intento < 3; intento++) {
     digitalWrite(PIN_TRIG, LOW);
@@ -161,6 +165,7 @@ long medirDistanciaCm() {
 
     // 30000 us cubren aproximadamente hasta 5 metros.
     unsigned long duracion = pulseIn(PIN_ECHO, HIGH, 30000UL);
+    duracionesEcoUs[intento] = duracion;
 
     if (duracion > 0) {
       long distancia = (long)(duracion * 0.0343 / 2.0);
@@ -168,6 +173,7 @@ long medirDistanciaCm() {
       // Rango util habitual del HC-SR04: aproximadamente 2 a 400 cm.
       if (distancia >= 2 && distancia <= 400) {
         lecturasValidas[cantidadValidas++] = distancia;
+        ecosValidosUltimaMedicion++;
       }
     }
 
@@ -644,6 +650,27 @@ void loop() {
 
     Serial.print(" | Modo: ");
     Serial.println(modoSistema);
+
+    Serial.print("[DIAG HC-SR04] ECHO us por intento: ");
+    for (uint8_t i = 0; i < 3; i++) {
+      Serial.print(duracionesEcoUs[i]);
+      if (i < 2) Serial.print(" / ");
+    }
+    Serial.print(" | ecos validos: ");
+    Serial.print(ecosValidosUltimaMedicion);
+    Serial.println("/3");
+
+    if (ecosValidosUltimaMedicion == 0) {
+      Serial.println("[DIAG HC-SR04] No se recibio un pulso ECHO valido en D2. Revisar alimentacion, GND comun, TRIG D1, ECHO D2, orientacion/rango del objeto y nivel logico de ECHO.");
+    }
+
+    Serial.print("[DIAG LDR] A0 ADC: ");
+    Serial.print(lecturaLuz);
+    if (lecturaLuz >= 1023) {
+      Serial.println(" (lectura en el extremo alto; revisar divisor LDR y tension en A0)");
+    } else {
+      Serial.println();
+    }
   }
 
   if (firebaseIniciado) {
