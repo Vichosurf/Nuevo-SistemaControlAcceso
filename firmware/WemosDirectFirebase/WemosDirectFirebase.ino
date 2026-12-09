@@ -72,6 +72,9 @@ const unsigned long INTERVALO_FIREBASE = 2000;
 const unsigned long INTERVALO_COMANDO = 700;
 const unsigned long INTERVALO_REINTENTO_WIFI = 10000;
 const int UMBRAL_DISTANCIA_CM = 20;
+// Posiciones distintas para que el servo pueda abrir y cerrar la barrera.
+const uint8_t ANGULO_SERVO_ABIERTO = 90;
+const uint8_t ANGULO_SERVO_CERRADO = 0;
 const unsigned long ESPERA_CIERRE_MS = 3000;
 
 String numero64(unsigned long long valor) {
@@ -218,9 +221,10 @@ void abrirBarrera(const String& motivo) {
   estadoBarrera = "abierta";
   motivoEstado = motivo;
 
-  servoBarrera.write(90);
-  digitalWrite(PIN_LED_ROJO, HIGH);
-  digitalWrite(PIN_LED_VERDE, LOW);
+  servoBarrera.write(ANGULO_SERVO_ABIERTO);
+  // Comportamiento solicitado: barrera abierta = LED verde encendido.
+  digitalWrite(PIN_LED_VERDE, HIGH);
+  digitalWrite(PIN_LED_ROJO, LOW);
 
   if (cambio) {
     Serial.print("[ACTUADOR] Barrera ABIERTA -> ");
@@ -233,9 +237,10 @@ void cerrarBarrera(const String& motivo) {
   estadoBarrera = "cerrada";
   motivoEstado = motivo;
 
-  servoBarrera.write(0);
-  digitalWrite(PIN_LED_ROJO, LOW);
-  digitalWrite(PIN_LED_VERDE, HIGH);
+  servoBarrera.write(ANGULO_SERVO_CERRADO);
+  // Comportamiento solicitado: barrera cerrada = LED rojo encendido.
+  digitalWrite(PIN_LED_ROJO, HIGH);
+  digitalWrite(PIN_LED_VERDE, LOW);
 
   if (cambio) {
     Serial.print("[ACTUADOR] Barrera CERRADA -> ");
@@ -438,7 +443,7 @@ void publicarTelemetria() {
   acceso += (estadoBarrera == "abierta" ? "true" : "false");
   acceso += ",";
   acceso += "\"anguloServo\":";
-  acceso += (estadoBarrera == "abierta" ? "90" : "0");
+  acceso += String(estadoBarrera == "abierta" ? ANGULO_SERVO_ABIERTO : ANGULO_SERVO_CERRADO);
   acceso += ",";
   acceso += "\"modo\":\"" + modoSistema + "\",";
   acceso += "\"motivo\":\"" + motivoEstado + "\",";
@@ -639,13 +644,13 @@ void loop() {
     Serial.print(estadoBarrera);
 
     Serial.print(" | Servo solicitado: ");
-    Serial.print(estadoBarrera == "abierta" ? 90 : 0);
+    Serial.print(estadoBarrera == "abierta" ? ANGULO_SERVO_ABIERTO : ANGULO_SERVO_CERRADO);
     Serial.print(" grados");
 
-    Serial.print(" | LED rojo: ");
+    Serial.print(" | LED verde: ");
     Serial.print(estadoBarrera == "abierta" ? "ENCENDIDO" : "APAGADO");
 
-    Serial.print(" | LED verde: ");
+    Serial.print(" | LED rojo: ");
     Serial.print(estadoBarrera == "cerrada" ? "ENCENDIDO" : "APAGADO");
 
     Serial.print(" | Modo: ");
