@@ -206,7 +206,7 @@ class MainActivity : AppCompatActivity() {
                                     })
                                     append(" Motivo: ${estado.motivo}.")
                                     if (estado.distancia >= 0) append(" Distancia: ${estado.distancia} cm.")
-                                    if (estado.luz >= 0) append(" Luminosidad: ${estado.luz} ADC.")
+                                    if (estado.luz >= 0) append(" Brillo LDR: ${estado.luz}/850.")
                                 }
 
                                 NotificationHelper.sendNotification(
@@ -622,7 +622,7 @@ class MainActivity : AppCompatActivity() {
         seekBarThresholdLight.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 umbralLuz = progress
-                tvThresholdLightCalib.text = "Umbral Luz: $progress ADC"
+                tvThresholdLightCalib.text = "Umbral brillo: $progress"
                 tvThresholdLightLabel.text = "Umbral configurado: Oscuridad < $progress"
                 if (fromUser) enviarConfiguracionArduino()
             }
@@ -716,7 +716,7 @@ class MainActivity : AppCompatActivity() {
             tvLogicDescription.text = if (isEmergency) {
                 "Anulación manual de emergencia activa por switch de seguridad."
             } else {
-                "Sin objeto dentro del umbral de proximidad (distancia: $distancia cm). LDR: $luz ADC (solo monitoreo)."
+                "Sin objeto dentro del umbral de proximidad (distancia: $distancia cm). Brillo LDR: $luz/850 (solo monitoreo)."
             }
         }
     }
@@ -771,7 +771,7 @@ class MainActivity : AppCompatActivity() {
         tvLightValue.text = light.toString()
         actualizarUIEstado(angle == 90, distance, light, emergency)
         tvServoState.text = "Servomotor: $angle°"
-        tvLogicDescription.text = "Arduino Uno · modo $mode · distancia $distance cm · luz $light ADC"
+        tvLogicDescription.text = "Arduino Uno · modo $mode · distancia $distance cm · brillo LDR $light/850"
     }
 
     private fun mostrarDialogoAuditoria() {
