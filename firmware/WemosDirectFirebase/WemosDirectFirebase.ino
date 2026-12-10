@@ -47,7 +47,8 @@ String modoSistema = "automatico";
 String motivoEstado = "inicio";
 bool modoManual = false;
 long distanciaCm = 999;
-int lecturaLuz = 0;
+int lecturaLuz = 200;       // Nivel de brillo normalizado para Android (200..850).
+int lecturaLuzAdc = 0;      // Lectura ADC bruta de A0 para diagnostico.
 // Diagnostico del HC-SR04: duracion de cada pulso ECHO (0 = sin eco recibido).
 unsigned long duracionesEcoUs[3] = {0, 0, 0};
 uint8_t ecosValidosUltimaMedicion = 0;
@@ -72,6 +73,12 @@ const unsigned long INTERVALO_FIREBASE = 2000;
 const unsigned long INTERVALO_COMANDO = 700;
 const unsigned long INTERVALO_REINTENTO_WIFI = 10000;
 const int UMBRAL_DISTANCIA_CM = 20;
+// Calibracion LDR basada en las lecturas reportadas en el montaje:
+// cubierta ~= 400 ADC -> brillo 200; iluminada ~= 1023 ADC -> brillo 850.
+const int LDR_ADC_OSCURO = 400;
+const int LDR_ADC_CLARO = 1023;
+const int LDR_BRILLO_MINIMO = 200;
+const int LDR_BRILLO_MAXIMO = 850;
 // Posiciones distintas para que el servo pueda abrir y cerrar la barrera.
 const uint8_t ANGULO_SERVO_ABIERTO = 90;
 const uint8_t ANGULO_SERVO_CERRADO = 0;
@@ -211,9 +218,33 @@ long medirDistanciaCm() {
   return lecturasValidas[1];
 }
 
+int leerLdrAdcPromedio() {
+  // Promedia varias muestras para reducir fluctuaciones electricas en A0.
+  unsigned long suma = 0;
+  const uint8_t muestras = 8;
+
+  for (uint8_t i = 0; i < muestras; i++) {
+    suma += analogRead(PIN_LDR);
+    delay(2);
+  }
+
+  // En ESP8266 la lectura ADC nominal es 0..1023; proteger el rango.
+  return constrain((int)(suma / muestras), 0, 1023);
+}
+
+int convertirLdrABrillo(int adc) {
+  // En las pruebas comunicadas: tapado ~400 y descubierto cercano al maximo.
+  // Se transforma ese rango al indicador visual 200..850 para la app.
+  adc = constrain(adc, LDR_ADC_OSCURO, LDR_ADC_CLARO);
+  long brillo = map(adc, LDR_ADC_OSCURO, LDR_ADC_CLARO,
+                    LDR_BRILLO_MINIMO, LDR_BRILLO_MAXIMO);
+  return constrain((int)brillo, LDR_BRILLO_MINIMO, LDR_BRILLO_MAXIMO);
+}
+
 void actualizarSensores() {
   distanciaCm = medirDistanciaCm();
-  lecturaLuz = analogRead(PIN_LDR);
+  lecturaLuzAdc = leerLdrAdcPromedio();
+  lecturaLuz = convertirLdrABrillo(lecturaLuzAdc);
 }
 
 void abrirBarrera(const String& motivo) {
@@ -281,6 +312,7 @@ String crearJsonEstado() {
   json += "\"motivo\":\"" + motivoEstado + "\",";
   json += "\"distancia\":" + String(distanciaCm) + ",";
   json += "\"luz\":" + String(lecturaLuz) + ",";
+  json += "\"luzAdc\":" + String(lecturaLuzAdc) + ",";
   json += "\"umbralDistancia\":" + String(UMBRAL_DISTANCIA_CM) + ",";
   json += "\"esperaCierreMs\":" + String(ESPERA_CIERRE_MS) + ",";
   json += "\"totalEventos\":0,";
@@ -426,6 +458,7 @@ void publicarTelemetria() {
   String sensores = "{";
   sensores += "\"distancia\":" + String(distanciaCm) + ",";
   sensores += "\"luz\":" + String(lecturaLuz) + ",";
+  sensores += "\"luzAdc\":" + String(lecturaLuzAdc) + ",";
   sensores += "\"barrera\":\"" + estadoBarrera + "\",";
   sensores += "\"modo\":\"" + modoSistema + "\",";
   sensores += "\"rssi\":" + String(WiFi.RSSI()) + ",";
@@ -636,9 +669,12 @@ void loop() {
       Serial.print(" cm");
     }
 
-    Serial.print(" | LDR: ");
+    Serial.print(" | LDR (brillo): ");
     Serial.print(lecturaLuz);
-    Serial.print(" ADC");
+    Serial.print("/");
+    Serial.print(LDR_BRILLO_MAXIMO);
+    Serial.print(" | ADC bruto A0: ");
+    Serial.print(lecturaLuzAdc);
 
     Serial.print(" | Barrera: ");
     Serial.print(estadoBarrera);
@@ -647,11 +683,11 @@ void loop() {
     Serial.print(estadoBarrera == "abierta" ? ANGULO_SERVO_ABIERTO : ANGULO_SERVO_CERRADO);
     Serial.print(" grados");
 
+    Serial.print(" | LED rojo: ");
+    Serial.print(estadoBarrera == "abierta" ? "APAGADO" : "ENCENDIDO");
+
     Serial.print(" | LED verde: ");
     Serial.print(estadoBarrera == "abierta" ? "ENCENDIDO" : "APAGADO");
-
-    Serial.print(" | LED rojo: ");
-    Serial.print(estadoBarrera == "cerrada" ? "ENCENDIDO" : "APAGADO");
 
     Serial.print(" | Modo: ");
     Serial.println(modoSistema);
@@ -669,12 +705,16 @@ void loop() {
       Serial.println("[DIAG HC-SR04] No se recibio un pulso ECHO valido en D2. Revisar alimentacion, GND comun, TRIG D1, ECHO D2, orientacion/rango del objeto y nivel logico de ECHO.");
     }
 
-    Serial.print("[DIAG LDR] A0 ADC: ");
+    Serial.print("[DIAG LDR] ADC bruto A0: ");
+    Serial.print(lecturaLuzAdc);
+    Serial.print(" | brillo normalizado: ");
     Serial.print(lecturaLuz);
-    if (lecturaLuz >= 1023) {
-      Serial.println(" (lectura en el extremo alto; revisar divisor LDR y tension en A0)");
-    } else {
-      Serial.println();
+    Serial.print("/");
+    Serial.println(LDR_BRILLO_MAXIMO);
+    if (lecturaLuzAdc <= LDR_ADC_OSCURO) {
+      Serial.println("[DIAG LDR] Nivel oscuro: escala visual en el minimo 200.");
+    } else if (lecturaLuzAdc >= LDR_ADC_CLARO) {
+      Serial.println("[DIAG LDR] Nivel muy iluminado: escala visual limitada a 850.");
     }
   }
 
