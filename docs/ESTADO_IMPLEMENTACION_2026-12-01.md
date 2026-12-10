@@ -183,3 +183,17 @@ La actualización solicitada cambia la asignación de LEDs para que coincida con
 
 Las capturas prueban que el sensor recibe ecos y que el diagnóstico nuevo está ejecutándose. No prueban todavía la apertura a ≤20 cm ni la nueva asignación física de LEDs y servo. Se requiere cargar el último firmware y realizar la prueba cercana/alejada para cerrar la validación.
 
+
+
+## 10. Ajuste de presentación de la LDR en firmware directo
+
+Se actualizó la lectura de la fotorresistencia en `firmware/WemosDirectFirebase/WemosDirectFirebase.ino`:
+- Se toman ocho lecturas de A0 y se calcula el promedio para reducir fluctuaciones.
+- Se conserva el valor ADC bruto en el campo `luzAdc` del JSON HTTP y de Firebase.
+- El campo `luz` pasa a representar un nivel visual de brillo de 200 a 850, que es el número presentado por la app.
+- Calibración inicial basada en las observaciones previas comunicadas: 400 ADC (sensor cubierto) -> 200; 1023 ADC (más iluminado) -> 850. Los valores intermedios aumentan de manera proporcional.
+- En el Monitor Serie se muestran ambos datos: brillo normalizado y ADC bruto de A0.
+- El diagnóstico de LED se presenta en el orden solicitado: barrera abierta = LED rojo APAGADO y LED verde ENCENDIDO; barrera cerrada = LED rojo ENCENDIDO y LED verde APAGADO.
+- La aplicación deja de etiquetar el brillo normalizado como ADC y muestra el mismo campo `luz` recibido del WeMos.
+
+**Límite de la calibración:** la conversión a 200 supone que el ADC bruto desciende aproximadamente a 400 al cubrir la LDR, según el ensayo previo comunicado. Si el ADC bruto permanece en 1023 tanto tapada como descubierta, el firmware no puede distinguir los dos niveles; será necesario revisar el divisor de tensión o la conexión A0. No se declara resuelta la lectura física hasta comparar ambos estados en Monitor Serie después de cargar esta versión.
