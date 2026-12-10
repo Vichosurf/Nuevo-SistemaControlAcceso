@@ -100,6 +100,12 @@ La misma captura muestra LDR = 1024 ADC, en el extremo alto. La LDR no participa
 
 La captura de hardware no muestra el ciclo completo de apertura y cierre con ambas señales. Por ello, este comportamiento describe lo configurado en el código y no una validación física del último commit. La posición cerrada es 0°; utilizar 90° tanto para abrir como para cerrar no produciría un cambio de posición del servo.
 
+### Lectura de la LDR (escala visual de brillo)
+
+El firmware directo lee A0 mediante ocho muestras promediadas. Conserva el dato ADC bruto en `luzAdc` para diagnóstico y publica en `luz` un nivel visual normalizado de 200 a 850, que es el valor mostrado por Android. La calibración inicial utiliza las observaciones previas del montaje: aproximadamente 400 ADC con la LDR cubierta se convierte en 200; 1023 ADC con mayor iluminación se convierte en 850. Los valores intermedios aumentan proporcionalmente. La LDR solo se monitorea y no interviene en la apertura automática del firmware directo.
+
+Si al cubrir y descubrir la fotorresistencia el campo `ADC bruto A0` permanece idéntico (por ejemplo, 1023 en ambas condiciones), ningún ajuste de escala puede crear una variación real: será necesario comprobar el divisor de la LDR, el cableado y la tensión presente en A0. La escala visual no sustituye esa señal física; por eso Serial Monitor conserva tanto el ADC bruto como el brillo normalizado.
+
 ## Preparación del firmware
 
 Archivo principal: firmware/WemosDirectFirebase/WemosDirectFirebase.ino  
