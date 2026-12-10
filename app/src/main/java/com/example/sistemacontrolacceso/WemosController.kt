@@ -182,7 +182,7 @@ class WemosController {
                         onResultado(
                             true,
                             "Barrera: ${estado.barrera.uppercase(Locale.ROOT)} | " +
-                                "Distancia: ${estado.distancia} cm | Luz: ${estado.luz} ADC | $mensaje"
+                                "Distancia: ${estado.distancia} cm | Brillo LDR: ${estado.luz}/850 | $mensaje"
                         )
                     } else {
                         onResultado(false, mensaje)
@@ -351,7 +351,7 @@ class WemosController {
                         true,
                         "Comando $comando ejecutado por HTTP local. " +
                             "Barrera: ${barrera.uppercase(Locale.ROOT)} | " +
-                            "Distancia: $distancia cm | Luz: $luz ADC"
+                            "Distancia: $distancia cm | Brillo LDR: $luz/850"
                     )
                 } else {
                     onResultado(false, "Error HTTP $codigo: $texto")
