@@ -22,7 +22,7 @@
 #include <WiFiClientSecure.h>
 #include <SoftwareSerial.h>
 #include <FirebaseClient.h>
-#include <Hash.h>
+#include <bearssl/bearssl_hash.h>
 #include "secrets.h"
 
 const uint8_t PIN_UNO_RX = D5; // RX WeMos <- TX Arduino mediante divisor
@@ -63,13 +63,34 @@ String numero64(unsigned long long value) {
   return String(buffer);
 }
 
+String sha256Hex(const String& entrada) {
+  br_sha256_context contexto;
+  br_sha256_init(&contexto);
+  br_sha256_update(&contexto, entrada.c_str(), entrada.length());
+
+  uint8_t digest[32];
+  br_sha256_out(&contexto, digest);
+
+  String resultado;
+  for (uint8_t i = 0; i < 32; i++) {
+    char parte[3];
+    snprintf(parte, sizeof(parte), "%02x", digest[i]);
+    resultado += parte;
+  }
+  return resultado;
+}
+
 String crearChecksum(unsigned long long seq,
                      const String& comando,
                      const String& payload,
                      unsigned long long timestamp) {
   const String base = numero64(seq) + "|" + comando + "|" +
                       payload + "|" + numero64(timestamp);
-  return sha256(base).substring(0, 8).toUpperCase();
+
+  // String::toUpperCase() modifica la variable y no devuelve un String.
+  String checksum = sha256Hex(base).substring(0, 8);
+  checksum.toUpperCase();
+  return checksum;
 }
 
 String campoJsonString(const String& json, const String& key) {
